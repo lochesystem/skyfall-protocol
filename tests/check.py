@@ -309,7 +309,7 @@ for w, h in [(360, 640), (960, 540)]:
       for(let i=0;i<90;i++) step(0,0,false);
       return !travel && !enemy.length && !hostile.length && !husks.length && phase===0;
     }""")
-    test(f"photon cannon {w}", """() => {
+    test(f"photon laser {w}", """() => {
       journey();
       showBase();
       db.active = 0;
@@ -324,14 +324,19 @@ for w, h in [(360, 640), (960, 540)]:
       heavy.hp=heavy.max=1000;
       heavy.armor=0;
       resolveShots();
-      if(kills!==5 || enemy.length!==1 || heavy.hp!==626) return false;
-      for(let i=0;i<45;i++) resolveShots();
+      if(kills!==5 || enemy.length!==1 || heavy.hp!==969 || launchLaser()) return false;
+      const high=spawn(1,p.x+100,18,1);
+      p.x+=100;
+      resolveShots();
+      if(!high.dead || shots[0].x!==p.x || heavy.hp!==969)return false;
+      p.x-=100;
+      for(let i=2;i<72;i++) resolveShots();
       if(heavy.hp!==626 || shots.length) return false;
       bombDrops=Array.from({length:3},()=>({x:p.x,y:p.y,life:100,spin:0}));
       movePhotons();
       if(p.bombs!==3 || bombDrops.length!==1) return false;
       db.active=1;
-      if(launchBomb() || tapPhoton(x,y))return false;
+      if(launchLaser() || tapPhoton(x,y))return false;
       db.active=0;
       action('KeyE');
       settle();
@@ -340,6 +345,18 @@ for w, h in [(360, 640), (960, 540)]:
       depart(false);
       beginFlight();
       return p.bombs===2 && !bombDrops.length && !photonFX.length;
+    }""")
+    test(f"laser boss and recharge {w}", """() => {
+      arcade();
+      createBoss();
+      boss.ready=true;
+      boss.x=p.x;
+      boss.y=100;
+      const hp=boss.hp, behind=spawn(1,p.x,p.y+60,1);
+      p.bombs=2;
+      action('KeyQ');
+      for(let i=0;i<72;i++) resolveShots();
+      return hp-boss.hp===520 && !behind.dead && !shots.length && launchLaser() && p.bombs===0;
     }""")
     test(f"gamepad Y and fire {w}", """() => {
       arcade();
@@ -354,7 +371,7 @@ for w, h in [(360, 640), (960, 540)]:
       buttons[3].pressed=true;
       pad();
       delete navigator.getGamepads;
-      return good && p.bombs===1;
+      return good && p.bombs===2 && shots.length===1;
     }""")
     a.close()
 
