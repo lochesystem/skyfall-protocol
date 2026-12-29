@@ -1847,6 +1847,7 @@ function toast(s) {
   noticeTime = 150;
 }
 function dock(name, id = '') {
+  if (name !== 'hangar') forgeFrames = 0;
   scene = name;
   sceneAge = 0;
   mode = 'dock';
@@ -1930,6 +1931,8 @@ function buy(i) {
   let j = db.j,
     n = db.active,
     level = db.gear[n][i] || 0;
+  if (i === 3 && forgeFrames && !db.built[browse]) return toast('Aguarde a conclusão da fabricação');
+  if (i === 3 && forgeFrames && browse === forgeShip) return;
   if (i === 3 && db.built[browse]) {
     db.active = browse;
     save();
@@ -1954,12 +1957,14 @@ function buy(i) {
       db.chips -= parts;
       if (i === 3) {
         db.built[browse] = true;
-        forgeFrames = 91;
+        noticeTime = 0;
+        forgeShip = browse;
+        forgeFrames = forgeDuration;
       } else if (i === 2) j.kit = true;
       else db.gear[n][i]++;
       save();
       fx(2);
-      toast(i === 3 ? 'Nave fabricada • equipe para usar' : 'Instalação concluída');
+      if (i !== 3) toast('Instalação concluída');
     },
   );
 }
@@ -2094,7 +2099,10 @@ function handleLoss() {
 }
 function dockTick() {
   if (noticeTime > 0) noticeTime--;
-  if (forgeFrames > 0) forgeFrames--;
+  if (forgeFrames > 0 && --forgeFrames === 0 && scene === 'hangar' && browse === forgeShip) {
+    toast('Nave fabricada • equipe para usar');
+    fx(2);
+  }
   sceneAge++;
   prepareView();
   if(scene==="launch"||scene==="event")warmStones();
@@ -2622,18 +2630,129 @@ function sparks(x, y, r, t, intense) {
   }
   c.restore();
 }
-function weld(x, y, r) {
-  if (!forgeFrames || !rich) return;
-  let f = 1 - forgeFrames / 91,
-    a = y - r * 0.74 + 1.46 * f * r;
+// Uma máscara por casco, com contornos das chapas e luminância da pintura original.
+const blueprints = [],
+  projection = bake(400, 400, () => {}),
+  forgeDuration = 120;
+let forgeShip = -1;
+function blueprint(i) {
+  const h = hulls[i],
+    w = h.width,
+    b = h.getContext('2d').getImageData(0, 0, w, h.height).data;
+  return (blueprints[i] = bitmap(w, h.height, (x, y) => {
+    let p = (y * w + x) * 4;
+    if (!b[p + 3]) return;
+    let light = (b[p] * 0.34 + b[p + 1] * 0.5 + b[p + 2] * 0.16) / 255;
+    for (let d of [-4, 4, -w * 4, w * 4]) {
+      if (!b[p + d + 3]) return [153, 246, 255, b[p + 3]];
+      if (light < 0.19 && b[p + d + 1] > 90) return [83, 205, 255, b[p + 3] * 0.94];
+    }
+    return [8 + 125 * light ** 3, 68 + 201 * light, 180 + 143 * light, b[p + 3] * (0.52 + light * 0.51)];
+  }));
+}
+function bayModel(i, x, y, w, angle, mini = false) {
+  const forging = forgeFrames > 0 && forgeShip === i;
+  if (db.built[i] && !forging) return model(i, x, y, w, T, angle);
+  let f = forging ? 1 - forgeFrames / forgeDuration : 0;
+  let edge = clamp((f - 0.045) / 0.87, 0, 1),
+    sy = y + w * (0.73 - 1.46 * edge);
+  const ctx = projection.getContext('2d');
+  ctx.save();
+  ctx.clearRect(0, 0, 400, 400);
+  ctx.save();
+  ctx.translate(200, 200);
+  ctx.rotate(angle);
+  ctx.drawImage(blueprints[i] || blueprint(i), -126, -138, 252, 276);
+  ctx.restore();
+  // As linhas do projetor ficam horizontais enquanto a nave gira.
+  if (!mini) {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#0006';
+    for (let j = (T * 12) % 6; j < 400; j += 6) ctx.fillRect(0, j, 400, 2);
+    ctx.globalCompositeOperation = 'source-atop';
+    let sweep = forging ? 200 + (300 * (sy - y)) / w : 370 - ((T * 103) % 350);
+    let g = ctx.createLinearGradient(0, sweep - 14, 0, sweep + 58);
+    g.addColorStop(0, '#69eaff00');
+    g.addColorStop(0.18, '#adffffbc');
+    g.addColorStop(0.23, '#43ceff70');
+    g.addColorStop(1, '#147dff00');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 400, 400);
+  }
+  ctx.restore();
   c.save();
-  let v = c.createLinearGradient(0, a - 45, 0, a);
-  v.addColorStop(0, '#52ffff00');
-  v.addColorStop(1, '#66ffff68');
-  box(x - r, a - 45, 2 * r, 45, v);
-  line(x - r, a, x + r, a, frost, 2);
-  glow(x, a, 88);
-  sparks(x, a, r * 0.65, 2 * f, true);
+  if (!mini) {
+    const base = y + w * 0.52;
+    c.globalAlpha = 1 - edge;
+    halo(x, y, w * 0.75, '#0975ff', 0.46);
+    let gradient = c.createLinearGradient(0, base, 0, y - w * 0.52);
+    gradient.addColorStop(0, '#209fff66');
+    gradient.addColorStop(1, '#206fff00');
+    poly(
+      gradient,
+      x - w * 0.32,
+      base,
+      x - w * 0.62,
+      y - w * 0.52,
+      x + w * 0.62,
+      y - w * 0.52,
+      x + w * 0.32,
+      base,
+    );
+    ellipse(x, base, w * 0.32, w * 0.067, '#63deff', 1.6);
+    for (let j of [-1, 1]) {
+      glow(x + j * w * 0.32, base, w * 0.28);
+      for (let k = 0; k < 4; k++) {
+        let t = (T * 0.34 + k * 0.267 + (j + 1) * 0.11) % 1;
+        c.globalAlpha = (1 - edge) * sin(t * Math.PI) * 0.8;
+        let u = x + j * w * (0.49 + 0.07 * sin(k * 57 + t)),
+          v = base - t * w;
+        c.font = 'bold ' + (wide ? 10 : 8) + 'px monospace';
+        c.fillStyle = '#78eaff';
+        c.textAlign = 'center';
+        c.fillText((~~(T * 6) + k) % 2 ? '010' : '101', u, v);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  c.save();
+  c.beginPath();
+  c.rect(x - w, y - w, 2 * w, sy - y + w);
+  c.clip();
+  c.globalAlpha = 0.94 + 0.06 * sin(T * 4);
+  c.globalCompositeOperation = "lighter";
+  c.drawImage(projection, x - (w * 2) / 3, y - (w * 2) / 3, (w * 4) / 3, (w * 4) / 3);
+  c.restore();
+  if (forging) {
+    c.save();
+    c.beginPath();
+    c.rect(x - w, sy, 2 * w, y + w - sy);
+    c.clip();
+    model(i, x, y, w, T, angle);
+    c.restore();
+    if (!mini) {
+      c.globalAlpha = min(1, f * 14, (1 - f) * 14);
+      let beam = c.createLinearGradient(x - w * 0.68, 0, x + w * 0.68, 0);
+      for (let [p, color] of [
+        [0, '#36cfff00'],
+        [0.18, '#62efff'],
+        [0.5, '#ffffff'],
+        [0.82, '#62efff'],
+        [1, '#36cfff00'],
+      ])
+        beam.addColorStop(p, color);
+      box(x - w * 0.68, sy - 1.15, w * 1.36, 2.3, beam);
+      glow(x + w * 0.41 * sin(f * 27), sy, w * 0.4);
+      if (rich)
+        for (let j = 0; j < 40; j++) {
+          let t = (f * 6 + j * 0.618) % 1,
+            u = x + w * (0.43 * sin(j * 73) + 0.08 * t * cos(j)),
+            v = sy + w * t * (0.07 + 0.15 * cos(j * 5));
+          c.globalAlpha = (1 - t) * min(1, f * 12, (1 - f) * 12);
+          line(u, v, u + 2 * sin(j), v + 4 * t, j % 3 ? frost : amber, 1.6);
+        }
+    }
+  }
   c.restore();
 }
 function flightWake() {
@@ -3120,6 +3239,7 @@ function chartView() {
 function hangar() {
   header('Hangar');
   let i = browse,
+    assembling = forgeFrames > 0 && forgeShip === i,
     x = wide ? U * 0.26 : 180,
     y = wide ? 231 : 166,
     r = wide ? 140 : 92,
@@ -3137,8 +3257,7 @@ function hangar() {
   }
   for (let j = 0; j < 19; j++)
     box(x + r * sin(j * 27), y + r * 0.8 - ((T * 32 + j * 18) % (r * 1.6)), 1.5, 3, '#87c9ff99');
-  model(i, x, y + sin(T * 1.8) * 4, r * 1.34, T, 0.51 + sin(T * 0.5) * 0.14);
-  weld(x, y, r);
+  bayModel(i, x, y + sin(T * 1.8) * 4, r * 1.34, 0.51 + sin(T * 0.5) * 0.14);
   let a = wide ? U * 0.51 : 16,
     b = wide ? 114 : 299,
     w = wide ? U * 0.46 : 328;
@@ -3146,7 +3265,7 @@ function hangar() {
     'S-0' +
       (i + 1) +
       '   /   ' +
-      (active ? 'EM USO' : owned ? 'NA DOCA' : db.keys < i ? 'PROJETO BLOQUEADO' : 'PROJETO DISPONÍVEL'),
+      (assembling ? 'EM FABRICAÇÃO' : active ? 'EM USO' : owned ? 'NA DOCA' : db.keys < i ? 'PROJETO BLOQUEADO' : 'PROJETO DISPONÍVEL'),
     a,
     b,
     wide ? 15 : 12,
@@ -3207,21 +3326,24 @@ function hangar() {
     let xx = wide ? 18 + j * U * 0.154 : 9 + 116 * j,
       yy = wide ? 414 : 461,
       ww = wide ? U * 0.147 : 110;
-    let f = hitZone('s' + j, xx, yy, ww, wide ? 98 : 84, () => (browse = j));
+    let f = hitZone('s' + j, xx, yy, ww, wide ? 98 : 84, () => {
+      if (browse !== j) noticeTime = 0;
+      browse = j;
+    });
     pane(xx, yy, ww, wide ? 98 : 84, '#081932ed', f ? white : j === i ? aqua : '#344860');
     if (j === i) box(xx + 9, yy, ww - 10, 3, aqua);
-    model(j, xx + ww / 2, yy + (wide ? 37 : 33), wide ? 52 : 44, T, 0.87);
+    bayModel(j, xx + ww / 2, yy + (wide ? 37 : 33), wide ? 52 : 44, 0.87, true);
     midText(fleet[j], xx + ww / 2, yy + (wide ? 81 : 69), wide ? 16 : 13, j === i ? aqua : snow);
   }
   let v = wide ? 359 : 565;
   btn(
     'equip',
-    active ? 'Voltar à base' : owned ? 'Equipar' : db.keys < i ? 'Bloqueada' : 'Fabricar',
+    assembling ? 'Fabricando   ' + Math.floor(100 * (1 - forgeFrames / forgeDuration)) + '%' : active ? 'Voltar à base' : owned ? 'Equipar' : db.keys < i ? 'Bloqueada' : 'Fabricar',
     a,
     v,
     wide ? w : 173,
-    active ? () => showBase() : () => buy(3),
-    owned || db.keys >= i,
+    assembling ? () => {} : active ? () => showBase() : () => buy(3),
+    !assembling && (owned || db.keys >= i),
   );
   btn('work', 'Oficina', wide ? a : 199, wide ? v + 82 : v, wide ? w : 145, () => dock('work', 'up0'));
 }

@@ -110,6 +110,8 @@ test("reload reward", """() => {
   draw();
   dockKey("ArrowRight");
   dockKey("Enter");
+  for (let i = 0; i < forgeDuration; i++) update();
+  draw();
   dockKey("Enter");
   return db.cash === 10 && db.chips === 0 && db.built[1] && db.active === 1;
 }""")
@@ -205,6 +207,35 @@ for w, h in [(360, 640), (960, 540)]:
         if (i % 60 === 0) draw();
       }
       return !travel && !enemy.some(e => e.rock) && !pendingChips.length && !ejecta.length;
+    }""")
+    test(f"hangar fabrication {w}", """() => {
+      journey();
+      showBase();
+      db.cash = 300;
+      db.keys = 2;
+      db.chips = 4;
+      openBay();
+      function tap(id) {
+        draw();
+        buttons.find(b => b.id === id).fn();
+      }
+      tap("s1");
+      tap("equip");
+      tap("yes");
+      for (let i = 0; i < 60; i++) update();
+      tap("equip");
+      if (db.active || !db.built[1] || forgeShip !== 1 || !forgeFrames) return false;
+      tap("s2");
+      tap("equip");
+      if (promptBox || db.built[2]) return false;
+      for (let i = 0; i < 60; i++) update();
+      tap("equip");
+      tap("yes");
+      tap("back");
+      openBay();
+      tap("s2");
+      tap("equip");
+      return !forgeFrames && db.active === 2 && db.cash === 80 && db.chips === 1;
     }""")
     a.close()
 
