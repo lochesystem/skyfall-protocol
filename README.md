@@ -14,10 +14,15 @@ Ao abrir o arquivo local em tela horizontal, o jogo inicia em paisagem. Se estiv
 | Voltar | B | Esc | Seta no alto |
 | Abrir mapa e hangar | LB e RB | Q e E | Botões da base |
 | Voar e atirar | Analógico, A ou RT | WASD ou setas, espaço ou clique | Arrastar |
+| Canhão de fótons | Y (botão superior) | Q ou E | Cristal acima da esquiva |
 | Esquivar | LB ou RB | Shift ou K | Botão ou segundo dedo |
 | Pausar | Start | P ou Esc | Pausa |
 
-O **Manual de voo** em Opções demonstra os controles, a esquiva e as cargas do Nácar. Alguns navegadores exigem um toque ou uma tecla antes de liberar áudio ou tela cheia quando se usa um controle.
+O **Manual de voo** em Opções demonstra os controles, a esquiva, o Nácar e o canhão de fótons. Alguns navegadores exigem um toque ou uma tecla antes de liberar áudio ou tela cheia quando se usa um controle.
+
+## Canhão de fótons
+
+A Vanguarda e a nave do Arcade podem coletar até três cristais. Cada segmento dourado ao redor do botão representa um disparo. Alinhe os inimigos para acertá-los com o mesmo feixe. Na campanha, as cargas restantes passam para o setor seguinte e ficam reservadas se você trocar de nave.
 
 ## Jornada
 

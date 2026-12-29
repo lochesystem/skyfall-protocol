@@ -309,6 +309,53 @@ for w, h in [(360, 640), (960, 540)]:
       for(let i=0;i<90;i++) step(0,0,false);
       return !travel && !enemy.length && !hostile.length && !husks.length && phase===0;
     }""")
+    test(f"photon cannon {w}", """() => {
+      journey();
+      showBase();
+      db.active = 0;
+      selected = 0;
+      depart(false);
+      beginFlight();
+      p.bombs = 2;
+      const {x,y} = photonKey();
+      if (!tapPhoton(x,y) || shots.length !== 1 || p.bombs !== 1) return false;
+      for (let i=0; i<5;i++) spawn(1,p.x,p.y-45,1);
+      const heavy=spawn(4,p.x,p.y-46,1);
+      heavy.hp=heavy.max=1000;
+      heavy.armor=0;
+      resolveShots();
+      if(kills!==5 || enemy.length!==1 || heavy.hp!==626) return false;
+      for(let i=0;i<45;i++) resolveShots();
+      if(heavy.hp!==626 || shots.length) return false;
+      bombDrops=Array.from({length:3},()=>({x:p.x,y:p.y,life:100,spin:0}));
+      movePhotons();
+      if(p.bombs!==3 || bombDrops.length!==1) return false;
+      db.active=1;
+      if(launchBomb() || tapPhoton(x,y))return false;
+      db.active=0;
+      action('KeyE');
+      settle();
+      acknowledge(false);
+      selected=3;
+      depart(false);
+      beginFlight();
+      return p.bombs===2 && !bombDrops.length && !photonFX.length;
+    }""")
+    test(f"gamepad Y and fire {w}", """() => {
+      arcade();
+      p.bombs=3;
+      const buttons=Array.from({length:16},()=>({pressed:false}));
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{buttons,axes:[.7,0]}]});
+      buttons[0].pressed=buttons[3].pressed=true;
+      pad();pad();draw();
+      const good = p.bombs===2 && !p.request && trigger && ax>.5;
+      buttons[3].pressed=false;
+      pad();
+      buttons[3].pressed=true;
+      pad();
+      delete navigator.getGamepads;
+      return good && p.bombs===1;
+    }""")
     a.close()
 
 routes = """(path) => {

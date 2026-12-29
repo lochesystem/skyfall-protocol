@@ -345,8 +345,22 @@ function mixScene() {
     width,
   );
 }
-function fx(t,combat=mode!=="dock"&&mode!=="pause"){if(!ac||muted)return;let o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime,d=[.065,.32,.24,.45,.063][t];o.type=['triangle','sawtooth','sine','square','triangle'][t];o.frequency.setValueAtTime([1240,152,480,260,720][t],s);o.frequency.exponentialRampToValueAtTime([230,24,1500,55,78][t],s+d);g.gain.setValueAtTime([.036,.091,.09,.057,.056][t],s);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(buses[combat?2:3]);o.start();o.stop(s+d)}
-let mode='title',p,enemy,shots,hostile,bursts,tick,world=0,wave,kills,score,phase,boss,wait,shake,choice,cursor,delay,flash,serial=0;
+function fx(t, combat = mode !== 'dock' && mode !== 'pause') {
+  if (!ac || muted) return;
+  let o = ac.createOscillator(),
+    g = ac.createGain(),
+    s = ac.currentTime,
+    d = [0.065, 0.32, 0.24, 0.45, 0.063, 0.36][t];
+  o.type = ['triangle', 'sawtooth', 'sine', 'square', 'triangle', 'triangle'][t];
+  o.frequency.setValueAtTime([1240, 152, 480, 260, 720, 1950][t], s);
+  o.frequency.exponentialRampToValueAtTime([230, 24, 1500, 55, 78, 54][t], s + d);
+  g.gain.setValueAtTime([0.036, 0.091, 0.09, 0.057, 0.056, 0.135][t], s);
+  g.gain.exponentialRampToValueAtTime(0.0001, s + d);
+  o.connect(g).connect(buses[combat ? 2 : 3]);
+  o.start();
+  o.stop(s + d);
+}
+let mode='title',p,enemy,shots,hostile,bursts,bombDrops=[],tick,world=0,wave,kills,score,phase,boss,wait,shake,choice,cursor,delay,flash,serial=0;
 const perks=[['OVERDRIVE CORE','Cadência +25%'],['PLASMA LANCE','Dano +35%'],['SPLIT BARREL','Dois canhões laterais'],['PHASE ARMOR','Recupera 45 de casco'],['REACTOR SURGE','Velocidade +18%'],['AEGIS FIELD','Escudo +40']];
 perks.push(['NÁCAR','2 reflexões • 5s por carga'],['VESPAS','Mísseis que perseguem alvos'],['TEMPESTADE','Raios saltam entre três alvos'],['GÊMEOS','Drones com fogo cruzado']);
 perks.push(['NÁCAR II','3 cargas • recarga individual 5s'],['NÁCAR III','4 cargas • recarga individual 5s']);
@@ -432,6 +446,7 @@ function wideHUD(){
  if(mode==='play'&&phase!==4){
   let k=padLive&&!drag?1.1:1.62;
   c.save();c.translate(R-77-k*dodgeKey.x,555-k*dodgeKey.y);c.scale(k,k);dodgeButton();c.restore();
+  if(vanguardActive())bombButton();
   if(padLive&&!drag)label('RB',R-77,602,17,ice)
  }
  if(travel===2)hiveHUD();else if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
@@ -516,11 +531,12 @@ function wideTap(x,y,e){
  }
  if(mode!=='play')return action('Enter');
  if(x>R-72&&y<74)return pause();
+ if(tapPhoton(x,y))return;
  if((drag&&drag.id!==e.pointerId)||e.button===2||hypot(x-(R-77),y-555)<49){p.request=true;return}
  if(e.pointerType==='mouse')mouse=true;else drag={cx:x,cy:y,x,y,dx:0,dy:0,id:e.pointerId}
 }
 
-function start(){drag=null;mouse=false;missionFull();run=0;pending=null;arcs=[];trail=[];p={pass:[],levels:Array(10).fill(0),cells:[],dash:0,ready:0,request:false,perfect:0,count:0,ghosts:[],face:1,bank:0,mods:[],pulse:0,returns:0,x:180,y:536,hp:100,life:2,inv:70,shield:0,cd:0,spd:3.65,rate:9,dmg:6,split:0,xp:0,level:1,need:12};enemy=[];shots=[];hostile=[];bursts=[];tick=world=wave=kills=score=wait=shake=flash=0;phase=0;boss=null;mode='play';unlock()}
+function start(){drag=null;mouse=false;missionFull();run=0;pending=null;arcs=[];trail=[];p={bombs:0,pass:[],levels:Array(10).fill(0),cells:[],dash:0,ready:0,request:false,perfect:0,count:0,ghosts:[],face:1,bank:0,mods:[],pulse:0,returns:0,x:180,y:536,hp:100,life:2,inv:70,shield:0,cd:0,spd:3.65,rate:9,dmg:6,split:0,xp:0,level:1,need:12};enemy=[];shots=[];hostile=[];bursts=[];bombDrops=[];photonFX=[];tick=world=wave=kills=score=wait=shake=flash=0;phase=0;boss=null;mode='play';unlock()}
 let run=0,pending=null;
 const names=['COLOSSUS','VÓRTEX','NÊMESIS'],areas=['DISTRITO CENTRAL','ESTREITO RUBRO','CIDADELA POLAR'];
 const colors=['#ffb64c','#fa6b85','#6fdbff','#72ed93','#77f9da','#979aff','#58ffc5','#ff9748','#ce92ff','#79ddff'];
@@ -613,7 +629,7 @@ label('TOQUE   /   1–4   /   DIRECIONAL + A',180,520,11,ice);
 label(sw?'O item removido perde suas evoluções.':'2 armas especiais  •  3 passivas',180,548,12,white)
 }
 function nextRun(){
-run++;enemy=[];hostile=[];shots=[];arcs=[];trail=[];bursts=[];wave=tick=world=phase=shake=flash=wait=0;boss=null;
+run++;bombDrops=[];photonFX=[];enemy=[];hostile=[];shots=[];arcs=[];trail=[];bursts=[];wave=tick=world=phase=shake=flash=wait=0;boss=null;
 Object.assign(p,{hp:min(100,p.hp+50),shield:p.levels[5]*40,inv:80,x:180,y:536,ghosts:[],ready:0,dash:0,perfect:0,request:false});
 mode='play';unlock()
 }
@@ -677,9 +693,213 @@ function damage(e,n,point){
 if(e.dead||e.hp<=0||e.t===5&&(!e.ready||locked())||e.t===8&&!boss.ready)return;
 let blocked=min(e.armor,n);e.armor-=blocked;e.hp-=n-blocked;e.hit=4;if(e.hp>0){if(e.brood!=null)rupture(e,point,false,blocked>0);else if(e.rock)spray(e,point,false);return}
 e.dead=true;enemy.splice(enemy.indexOf(e),1);
+dropPhoton(e);
 hostile=hostile.filter(b=>b.owner!==e.id);
 if(e.gem&&++marks>=3||e.leader)bonus=true;score+=e.val;kills++;if(phase<3&&!travel)p.xp+=[0,1,2,2,5,0,1,1,0][e.t];if(e.brood!=null)rupture(e,point,true,false);else if(e.rock)spray(e,point,true);else boom(e.x,e.y,e.w*.86);
 if(e===boss){for(let m of enemy)m.dead=true;enemy=[];phase=4;wait=0;hostile=[];shots=[];flash=9;if(campaign)bankVictory()}
+}
+// Canhão de fótons da Vanguarda. As cargas pertencem à jornada e não ocupam um slot.
+const photon = { capacity: 3, chance: 0.08, speed: 19, length: 155, power: 520 };
+let photonFX = [];
+function vanguardActive() {
+  return !campaign || db.active === 0;
+}
+function photonKey() {
+  const pad = padLive && !drag;
+  return landscape
+    ? { x: R - 77, y: pad ? 465 : 451, r: pad ? 24 : 33, hit: 45 }
+    : { x: 329, y: 541, r: 22, hit: 29 };
+}
+function tapPhoton(x, y) {
+  if (!vanguardActive()) return false;
+  const key = photonKey();
+  if (hypot(x - key.x, y - key.y) > key.hit) return false;
+  launchBomb();
+  return true;
+}
+function flarePhoton(x, y, kind) {
+  photonFX.push({ x, y, kind, age: 0, life: kind === 1 ? 28 : 16 });
+  if (photonFX.length > 32) photonFX.shift();
+}
+function launchBomb() {
+  if (mode !== 'play' || phase === 4 || !vanguardActive() || !p.bombs) return false;
+  p.bombs--;
+  shake = max(shake, rich ? 4 : 0);
+  let y = p.y - 20;
+  shots.push({ kind: 4, x: p.x, y, origin: y, age: 0, hitIds: new Set() });
+  flarePhoton(p.x, y, 0);
+  fx(5);
+  return true;
+}
+function dropPhoton(e) {
+  if (!vanguardActive() || e.t === 5 || e.t === 8 || rand() >= photon.chance) return;
+  bombDrops.push({ x: e.x, y: e.y, spin: rand() * TAU, life: 720 });
+}
+function movePhotons() {
+  photonFX = photonFX.filter((f) => ++f.age < f.life);
+  if (!vanguardActive()) {
+    bombDrops = [];
+    return;
+  }
+  bombDrops = bombDrops.filter((b) => {
+    b.spin += 0.065;
+    b.life--;
+    b.y += 1.15;
+    let d = hypot(b.x - p.x, b.y - p.y);
+    if (p.bombs < photon.capacity) {
+      if (d < 27) {
+        p.bombs++;
+        flarePhoton(p.x, p.y, 1);
+        fx(2, true);
+        return false;
+      }
+      if (d < 64) {
+        b.x += (p.x - b.x) * 0.085;
+        b.y += (p.y - b.y) * 0.085;
+      }
+    }
+    return b.life > 0 && b.y < 670;
+  });
+}
+function advancePhoton(b) {
+  b.y -= photon.speed;
+  b.age++;
+  const tail = min(b.origin, b.y + photon.length);
+  // damage remove o alvo imediatamente. Iterar uma cópia também acerta alvos sobrepostos.
+  for (const e of [...enemy]) {
+    if (e.dead || b.hitIds.has(e.id) || e.y > tail + e.h * 0.5 || e.y < b.y - e.h * 0.5) continue;
+    if ((e.t === 5 && (!e.ready || locked())) || (e.t === 8 && !boss.ready)) continue;
+    let y = clamp(e.y, b.y, tail);
+    if (!overlaps(e, b.x, y, 14)) continue;
+    b.hitIds.add(e.id);
+    flarePhoton(b.x, y, 2);
+    damage(e, e === boss ? photon.power : round(photon.power * 0.72), { x: b.x, y });
+    if (phase === 4) break;
+  }
+  b.used = tail < -15;
+}
+// A ogiva e o botão compartilham o mesmo cristal e duas aletas douradas.
+function photonGlyph(x, y, scale, active = true) {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  let goldEdge = active ? '#ffbc42' : '#66829a',
+    hi = active ? '#fff5be' : '#abc1cf';
+  for (let d of [-1, 1]) {
+    c.save();
+    c.scale(d, 1);
+    poly('#081326', 2, -10, 11, -4, 11, 6, 3, 12, 5, 2);
+    poly(goldEdge, 4, -8, 10, -3, 9, 5, 4, 10, 7, 2);
+    poly(hi, 4, -8, 10, -3, 7, -2);
+    c.restore();
+  }
+  poly('#031936', 0, -15, 6, -2, 0, 15, -6, -2);
+  poly(active ? '#19dbff' : '#7898ab', 0, -13, 4, -2, 0, 12, -4, -2);
+  poly(hi, 0, -12, 0, 6, -3, -2);
+  poly(active ? '#fff' : '#a8bbc7', 0, -7, 2, 0, 0, 5, -2, 0);
+  c.restore();
+}
+function paintPhotonDrop(b) {
+  const { x, y, spin: t } = b;
+  c.save();
+  c.translate(x, y);
+  if (b.life < 90) c.globalAlpha = 0.75 + 0.22 * sin(t * 4);
+  glow(0, 0, 61 + 10 * sin(t), 3);
+  circle(0, 0, 15, '#09203bef');
+  for (let j = 0; j < 3; j++) {
+    let a = (j * TAU) / 3 + t * 0.58;
+    ellipse(0, 0, 17, 17, '#ffc55c', 1.6, a, a + 1.5);
+    if (rich) {
+      let d = t * 1.8 + j * 2.09;
+      box(21 * sin(d), 19 * cos(d), 2, 2, '#fff7c0');
+    }
+  }
+  photonGlyph(0, 0, 1 + 0.065 * sin(t));
+  c.restore();
+}
+function bombButton() {
+  if (!vanguardActive()) return;
+  const { x, y, r } = photonKey(),
+    ready = p.bombs > 0;
+  c.save();
+  c.translate(x, y);
+  c.scale(r / 22, r / 22);
+  if (hypot(p.x - x, p.y - y) < r + 25) c.globalAlpha = 0.43;
+  circle(0, 0, 25, '#030d20da');
+  circle(0, 0, 21, ready ? '#12354a' : '#102237');
+  circle(0, 0, 18, ready ? '#367080' : '#324b63', 1);
+  if (ready) glow(0, 0, 32, 0);
+  photonGlyph(0, 0, 0.99, ready);
+  for (let j = 0; j < 3; j++) {
+    let a = PI / 2 + (j * TAU) / 3;
+    ellipse(0, 0, 22, 22, p.bombs > j ? '#ffcc60' : '#475d71', 3.3, a + 0.1, a + TAU / 3 - 0.1);
+  }
+  if (landscape || padLive) {
+    let hint = padLive ? 'Y' : source === 'keyboard' ? 'Q / E' : '';
+    if (hint) label(hint, 0, 35, landscape ? 13 : 10, ready ? '#ffdf92' : '#a4bace');
+  }
+  c.restore();
+}
+function photonBolt(b) {
+  const { x, y, origin, age } = b,
+    h = min(origin - y, photon.length);
+  c.save();
+  c.translate(x, y);
+  let beam = c.createLinearGradient(0, 0, 0, h);
+  beam.addColorStop(0, '#fcffff');
+  beam.addColorStop(0.18, '#6bffff');
+  beam.addColorStop(0.64, '#009cff');
+  beam.addColorStop(1, '#147cff00');
+  for (let j of [34, 21, 13]) {
+    c.globalAlpha = j === 34 ? 0.18 : j === 21 ? 0.44 : 1;
+    line(0, 2, 0, h, beam, j);
+  }
+  poly(white, 0, -9, 4, 8, 0, h * 0.92, -4, 8);
+  for (let d of [-1, 1]) {
+    let px = 0;
+    for (let i = 1; i <= 18; i++) {
+      let t = i / 18,
+        w = d * sin(t * 9 - age * 0.56) * sin(t * PI) * 15;
+      line(px, ((i - 1) * h) / 18, w, h * t, d > 0 ? '#ffce70' : '#dfffff', 1.8 * (1 - t * 0.65));
+      px = w;
+    }
+    if (rich)
+      for (let i = 0; i < 14; i++) {
+        let t = (i * 0.387 + age * 0.06) % 1,
+          a = d * (10 + sin(i * 54) * 10);
+        line(a, h * t, a, h * t + 6 * (1 - t), i % 2 ? '#ffdf89' : '#69eeff', 1.5);
+      }
+  }
+  glow(0, 6, 85);
+  ellipse(0, 6, 15, 5, white, 2);
+  poly(white, -26, 5, 0, 3, 26, 5, 0, 7);
+  c.restore();
+}
+function photonBursts() {
+  for (let f of photonFX) {
+    let t = f.age / f.life,
+      r = (1 - (1 - t) ** 3) * (f.kind === 1 ? 42 : 34);
+    c.save();
+    c.translate(f.x, f.y);
+    c.globalAlpha = 1 - t;
+    glow(0, 0, 86 * (1 - t), f.kind === 1 ? 3 : 0);
+    for (let j = 0; j < 8; j++) {
+      let a = (j * TAU) / 8 + t * 0.42;
+      ellipse(0, 0, r, r * (f.kind === 0 ? 0.43 : 1), j % 2 ? '#ffe08a' : ice, 2, a, a + 0.55);
+      if (rich) line(r * cos(a), r * sin(a), r * 1.37 * cos(a), r * 1.37 * sin(a), white, 1.5);
+    }
+    if (f.kind === 1) label('+1', 0, -28 - t * 23, 15, '#ffe085');
+    c.restore();
+  }
+}
+function photonDemo(x, y) {
+  const t = (sceneAge % 210) / 60;
+  let u = y + 68;
+  if (t < 1.25) paintPhotonDrop({ x, y: y - 77 + t * 108, spin: t * 4, life: 720 });
+  if (t > 1.86 && t < 3) photonBolt({ x, y: u - 20 - (t - 1.86) * 355, origin: u - 20, age: t * 20 });
+  model(0, x, u, 48, t);
+  for (let j = 0; j < 3; j++)
+    box(x + 44 + j * 11, u - 2, 8, 5, j === 0 && t >= 1.25 && t < 1.86 ? amber : '#426381');
 }
 // A janela perfeita observa também o lugar deixado pela nave por 7 passos.
 function maneuver(dx,dy){
@@ -709,16 +929,44 @@ function hit(n){if(p.inv||p.dash||phase===4||mode!=='play')return;let used=min(n
 if(campaign&&db.j.kit&&p.hp>0&&p.hp<maxHP()*.3){db.j.kit=false;p.hp+=15;fx(2);save()}p.inv=65;shake=5;fx(3);
 if(p.hp<=0){boom(p.x,p.y,56);if(--p.life){p.hp=maxHP();p.inv=160;p.x=180;p.y=536}else{p.hp=0;mode='lost';handleLoss()}}}
 function overlaps(e,x,y,r){if(e.brood!=null)return hiveHit(e,x,y,r);if(e.rock)return hypot(x-e.x,y-e.y)<e.r*.89+r;let a=abs(e.x-x),b=abs(e.y-y);if(e.t===5&&run)return run===1?hypot(a,b)<77+r:a<70+r&&b<74+r;return e.t===5?(a<133+r&&b<46+r||a<32+r&&b<73+r):a<e.w*.42+r&&b<e.h*.32+r||a<e.w*.14+r&&b<e.h*.46+r}
-function resolveShots(){for(let b of shots){if(landscape&&!b.kind&&b.dx===0&&b.aimed!==true){
- b.aimed=true;
- let target=enemy.filter(e=>e.y>0&&e.y<b.y-60&&abs(e.x-b.x)<min(90,(b.y-e.y)*.24)&&!(e===boss&&locked())).sort((a,z)=>abs(a.x-b.x)-abs(z.x-b.x))[0];
- if(target)b.dx=10*(target.x-b.x)/(b.y-target.y)
+function resolveShots() {
+  for (let b of shots) {
+    if (landscape && !b.kind && b.dx === 0 && b.aimed !== true) {
+      b.aimed = true;
+      let target = enemy
+        .filter(
+          (e) =>
+            e.y > 0 &&
+            e.y < b.y - 60 &&
+            abs(e.x - b.x) < min(90, (b.y - e.y) * 0.24) &&
+            !(e === boss && locked()),
+        )
+        .sort((a, z) => abs(a.x - b.x) - abs(z.x - b.x))[0];
+      if (target) b.dx = (10 * (target.x - b.x)) / (b.y - target.y);
+    }
+    if (b.kind === 1 || b.kind === 2) {
+      let aim = enemy.find((e) => e.id === b.target && e.y < b.y) || nearest(b.x, b.y, 760);
+      if (aim && aim.y < b.y) {
+        b.target = aim.id;
+        b.dx += (clamp(((aim.x - b.x) * 9) / max(30, b.y - aim.y), -6, 6) - b.dx) * 0.26;
+      }
+    }
+    if (b.kind === 4) {
+      advancePhoton(b);
+      continue;
+    }
+    b.y -= b.kind === 1 ? 7 : 10;
+    b.x += b.dx;
+    for (let e of enemy) {
+      if (!e.dead && overlaps(e, b.x, b.y, 4)) {
+        b.used = true;
+        damage(e, b.power, b);
+        break;
+      }
+    }
+  }
+  shots = shots.filter((b) => !b.used && (b.kind === 4 || b.y > -15) && b.x > L - 8 && b.x < R + 8);
 }
-if(b.kind===1||b.kind===2){
-let aim=enemy.find(e=>e.id===b.target&&e.y<b.y)||nearest(b.x,b.y,760);
-if(aim&&aim.y<b.y){b.target=aim.id;b.dx+=(clamp((aim.x-b.x)*9/max(30,b.y-aim.y),-6,6)-b.dx)*.26}
-}b.y-=b.kind===1?7:10;b.x+=b.dx;for(let e of enemy){if(!e.dead&&overlaps(e,b.x,b.y,4)){b.used=true;damage(e,b.power,b);break}}}
-shots=shots.filter(b=>!b.used&&b.y>-15&&b.x>L-8&&b.x<R+8)}
 function nearest(x,y,r,used=[]){
 let best=null;for(let e of enemy){let d=hypot(e.x-x,e.y-y);if(!(e===boss&&locked())&&d<r&&e.y>0&&!used.includes(e)){best=e;r=d}}return best}
 function satellites(i){return [p.x+i*(38+8*sin(tick/22)),p.y+8+9*i*cos(tick/22)]}
@@ -825,6 +1073,7 @@ if(travel===1)moveEjecta();weapons(shoot);if(phase===4)return;resolveShots();if(
 stage();for(let e of enemy){let ox=e.x;act(e);e.bank+=(clamp((e.x-ox)*.59,-1,1)-e.bank)*.21;if(!(travel===2&&tick>=459&&tick<515)&&(!e.rock||e.type!==0||e.age>13))danger((x,y)=>overlaps(e,x,y,3),e.rock?e.contact:e.t===4?38:e.t===7?32:e.t===6?11:22);
 if(e.t===7&&overlaps(e,p.x,p.y,3)&&!p.dash){e.dead=true;boom(e.x,e.y,23)}}
 enemy=enemy.filter(e=>!e.dead&&e.y<692&&e.x>L-70&&e.x<R+70);
+movePhotons();
 hostile=hostile.filter(b=>{
 if(b.guided>0&&b.y<p.y-22){b.guided--;let angle=Math.atan2(b.dx,b.dy),target=Math.atan2(p.x-b.x,p.y-b.y);angle+=clamp(target-angle,-.034,.034);b.dx=3.25*sin(angle);b.dy=3.25*cos(angle)}
 b.x+=b.dx;b.y+=b.dy;
@@ -850,6 +1099,7 @@ else{line(x,y,x,645,'#ff895e77',2);for(let j=0;j<24;j++)box(x-1,y+j*23+tick%23,2
 }}
 function special(b){
 let {x,y,dx,kind}=b,k=[ice,gold,'#6bffb3','#df93ff'][kind];
+if(kind===4)return photonBolt(b);
 line(x,y,x-dx*3,y+28,k+'80',4);line(x,y,x-dx,y+8,white,3);
 if(kind===1){box(x-3,y+4,7,8,'#ed5725');box(x-1,y,3,10,white)}if(kind===2)circle(x,y,5,k,2);glow(x,y,24,kind===1?3:0)}
 function playerArt(){
@@ -1003,7 +1253,7 @@ if(p.shield>0)label('◆'+p.shield,139,29,9,ice,'right');
 label('R'+(run+1)+'/3',166,22,11,gold);
 label(('00000000'+score).slice(-8),296,24,18,white,'right');
 box(310,4,42,28,'#1a3149');for(let j of [324,333])box(j,12,4,12,white);
-rack();if(mode==='play'&&phase!==4)dodgeButton();
+rack();if(mode==='play'&&phase!==4){dodgeButton();bombButton()}
 if(phase===3){box(0,36,360,19,'#180e21d9');label(names[run],10,49,10,red,'left');box(79,42,270,6,'#501932');box(79,42,270*boss.hp/boss.max,6,locked()?ice:red)}
 if(p.perfect>0){box(101,62,158,19,'#200d3dea');label('ESQUIVA PERFEITA',180,76,11,'#ebc1ff')}
 if(travel===2)hiveHUD();else if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
@@ -1050,10 +1300,11 @@ if(mode==='dock')return dockDraw();c.imageSmoothingEnabled=false;
 c.save();if(mode==='play'&&rich)c.translate(round(shake*sin(tick*2)),round(shake*cos(tick*4)));city();
 if(mode!=='title'){
 if(travel===2)hiveGate();for(let b of shots){if(b.kind){special(b);continue}box(b.x-2,b.y,4,23,'#15dffe72');box(b.x-2,b.y,4,12,ice);box(b.x-1,b.y,2,9,white);glow(b.x,b.y,18)}
+for(let b of bombDrops)paintPhotonDrop(b);
 for(let e of enemy)plane(e);if(travel===1)sparksInOrbit();if(travel===2)bloom();
 if(phase===4&&wait<120)plane(boss);
 playerArt();if(p.shield)circle(p.x,p.y,26,ice,2);circle(p.x,p.y,4,ink);circle(p.x,p.y,2,white);
-for(let b of bursts)blast(b);
+for(let b of bursts)blast(b);photonBursts();
 for(let b of hostile){if(b.spore){sporeArt(b);continue}if(b.guided!=null){line(b.x,b.y,b.x-6*b.dx,b.y-6*b.dy,gold,3);circle(b.x,b.y,7,gold,1)}glow(b.x,b.y,26,2);circle(b.x,b.y,5.5,'#6a1037');circle(b.x,b.y,4.5,'#ff2865');circle(b.x,b.y,2.7,'#fff79c')}
 if(flash){c.globalAlpha=flash/16;box(L-30,-30,W+70,720,white);c.globalAlpha=1}
 }c.restore();if(drag&&mode==='play'&&phase!==4)drawStick();if(mode!=='title')hud();if(mode!=='play')menu();if(['won','lost','pause'].includes(mode)){box(76,514,208,49,ink);label('MENU PRINCIPAL',180,545,landscape?18:14,ice)}if(stats)label(round(fps)+' FPS',L+9,584,landscape?17:12,gold,'left')
@@ -1065,6 +1316,7 @@ if(k==='Escape'&&['won','lost','pause'].includes(mode))return goHome();if(landsc
 if(mode==='swap'&&(k==='Escape'||k==='Backspace')){swap(slots(pending).length);return}
 if(mode==='between'){if(!delay&&(k==='Enter'||k==='Space'))nextRun();return}
 if(mode==='play'&&['ShiftLeft','ShiftRight','KeyK'].includes(k)){p.request=true;return}
+if(mode==='play'&&(k==='KeyQ'||k==='KeyE')){launchBomb();return}
 if(k==='KeyP'||k==='Escape')return pause();
 if(k==='KeyV')rich=!rich;if(k==='KeyF')stats=!stats;if(k==='KeyM')return toggleSilence();if(mode==='pause'&&k==='KeyO')return openMixer();if(['KeyV','KeyM','KeyF'].includes(k))save()
 let ok=k==='Enter'||k==='Space';
@@ -1086,6 +1338,7 @@ if(mode==='upgrade'||mode==='swap'){
 let i=Math.floor((y-168)/79);if(!delay&&x>17&&x<343&&i>=0&&i<4&&y<240+i*79)action('Digit'+(i+1));return}
 if(mode!=='play')return action('Enter');
 if(x>302&&y<42)return pause();
+if(tapPhoton(x,y))return;
 if((drag&&e.pointerId!==drag.id)||e.button===2||hypot(x-dodgeKey.x,y-dodgeKey.y)<=dodgeKey.hit){p.request=true;return}
 if(e.pointerType==='mouse')mouse=true;else drag={cx:x,cy:y,x,y,dx:0,dy:0,id:e.pointerId}}
 // Analógico flutuante em coordenadas do jogo. O centro acompanha o excesso
@@ -1131,8 +1384,66 @@ cv.onlostpointercapture=e=>{volumeDrag(e,true);if(drag?.id===e.pointerId)drag=nu
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerup=cv.onpointercancel=e=>{volumeDrag(e,true);if(drag&&e.pointerId!==drag.id)return;drag=null;mouse=false;if(mode==='play'&&(!ac||ac?.state==='suspended'))unlock()};
 // Mapeamento padrão da Gamepad API. Menus respondem à borda do botão.
-function pad(){let g=Array.from(navigator.getGamepads?.()||[]).find(Boolean);if(!g&&padLive&&mode==='play')pause();padLive=!!g;ax=ay=0;trigger=false;if(!g){prev=[];return}let b=g.buttons.map(z=>z.pressed),x=g.axes[0]||0,y=g.axes[1]||0;ax=+!!b[15]-!!b[14]||(abs(x)>.17?x:0);ay=+!!b[13]-!!b[12]||(abs(y)>.17?y:0);trigger=b[0]||b[7]||b[2];let horizontal=(landscape||mode==="dock")&&abs(ax)>abs(ay),now=[b[0],b[9],!horizontal&&ay<-.55,!horizontal&&ay>.55,b[1],b[5]||b[4],horizontal&&ax<-.55,horizontal&&ax>.55,b[4],b[5]];if(mode==='dock')now[5]=false;else now[8]=now[9]=false;
-let acted=false;now.forEach((z,i)=>{if(z&&!prev[i]&&!acted){acted=true;source='gamepad';action(['Enter',mode==='play'||mode==='pause'?'KeyP':'Enter','ArrowUp','ArrowDown','Escape','ShiftLeft','ArrowLeft','ArrowRight','KeyQ','KeyE'][i])}});prev=now}
+function pad() {
+  let g = Array.from(navigator.getGamepads?.() || []).find(Boolean);
+  if (!g && padLive && mode === 'play') pause();
+  padLive = !!g;
+  ax = ay = 0;
+  trigger = false;
+  if (!g) {
+    prev = [];
+    return;
+  }
+  let b = g.buttons.map((z) => z.pressed),
+    x = g.axes[0] || 0,
+    y = g.axes[1] || 0;
+  ax = +!!b[15] - !!b[14] || (abs(x) > 0.17 ? x : 0);
+  ay = +!!b[13] - !!b[12] || (abs(y) > 0.17 ? y : 0);
+  trigger = b[0] || b[7] || b[2];
+  let horizontal = (landscape || mode === 'dock') && abs(ax) > abs(ay),
+    now = [
+      b[0],
+      b[9],
+      !horizontal && ay < -0.55,
+      !horizontal && ay > 0.55,
+      b[1],
+      b[5] || b[4],
+      horizontal && ax < -0.55,
+      horizontal && ax > 0.55,
+      b[4],
+      b[5],
+      b[3],
+    ];
+  if (mode === 'dock') now[5] = false;
+  else now[8] = now[9] = false;
+  // O botão superior (Y) funciona ao mesmo tempo que o tiro ou a esquiva.
+  if (mode === 'play' && now[10] && !prev[10]) {
+    source = 'gamepad';
+    launchBomb();
+  }
+  let acted = false;
+  now.forEach((z, i) => {
+    if (i < 10 && z && !prev[i] && !acted) {
+      acted = true;
+      source = 'gamepad';
+      action(
+        [
+          'Enter',
+          mode === 'play' || mode === 'pause' ? 'KeyP' : 'Enter',
+          'ArrowUp',
+          'ArrowDown',
+          'Escape',
+          'ShiftLeft',
+          'ArrowLeft',
+          'ArrowRight',
+          'KeyQ',
+          'KeyE',
+        ][i],
+      );
+    }
+  });
+  prev = now;
+}
 function update(){let k=s=>+(keys[s]||0);step(drag?drag.dx:ax+k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft'),drag?drag.dy:ay+k('KeyS')+k('ArrowDown')-k('KeyW')-k('ArrowUp'),mouse||drag||trigger||keys.Space)}
 let last=0,acc=0;
 function frame(t){let dt=t-last;last=t;fps+=(1000/max(dt,1)-fps)*.05;acc+=min(dt,80);pad();while(acc>=1000/60){update();acc-=1000/60}draw();requestAnimationFrame(frame)}
@@ -2292,7 +2603,7 @@ function bankVictory() {
   db.chips += chips;
   if (!db.visited.includes(targetId)) db.visited.push(targetId);
   j.build = {};
-  for (let k of ['mods', 'levels', 'pass', 'cells', 'level', 'xp', 'need', 'count', 'returns'])
+  for (let k of ['mods', 'levels', 'pass', 'cells', 'level', 'xp', 'need', 'count', 'returns', 'bombs'])
     j.build[k] = p[k];
   j.score = score;
   j.kills = kills;
@@ -2928,6 +3239,7 @@ function encounter() {
   if (travel===2 && hiveFall>=0 ? tick-hiveFall>=90 : tick>=end) {
     pendingChips.length=ejecta.length=husks.length=0;hiveFall=-1;
     travel = 0;
+    bombDrops=[];photonFX=[];
     tick = world = 0;
     enemy = [];
     hostile = [];
@@ -4080,7 +4392,7 @@ function hangar() {
   tx(fleet[i], a, b + 31, wide ? 34 : 24);
   words(
     [
-      'Impulso lateral 12% mais rápido.',
+      'Impulso lateral +12%. Canhão de fótons com até 3 cargas.',
       'Casco reforçado em 25 HP. Perde 10% de velocidade lateral.',
       'Sensores antecipam ataques em até 0,35 s. Casco 10 HP menor.',
     ][i],
@@ -4962,7 +5274,7 @@ function changeLayout() {
   } catch {}
   draw();
 }
-// Três demonstrações curtas, sem entidades dentro da simulação principal.
+// Quatro demonstrações curtas, sem entidades dentro da simulação principal.
 let lesson = 0;
 function manual() {
   header('Manual de voo', false);
@@ -5012,6 +5324,8 @@ function manual() {
       16,
       t < 1.36 ? amber : aqua,
     );
+  } else if (lesson === 3) {
+    photonDemo(x,y);
   } else {
     let t = T % 2;
     model(db.active, x, y + 52, 56, T);
@@ -5025,8 +5339,8 @@ function manual() {
   let a = wide ? U * 0.5 : 23,
     b = wide ? 137 : 337,
     m = wide ? U * 0.46 : 314;
-  tx('0' + (lesson + 1) + '   /   03', a, b, 14, aqua);
-  tx(['Pilotagem', 'Esquiva', 'Nácar'][lesson], a, b + 31, wide ? 30 : 23);
+  tx('0' + (lesson + 1) + '   /   04', a, b, 14, aqua);
+  tx(['Pilotagem', 'Esquiva', 'Nácar', 'Canhão de fótons'][lesson], a, b + 31, wide ? 30 : 23);
   let prompt = padLive
     ? ['Use o analógico esquerdo e segure A ou RT para atirar.', 'Use RB ou LB junto com a direção.']
     : source === 'touch'
@@ -5042,19 +5356,20 @@ function manual() {
     prompt[0] + ' Mantenha o ponto central da nave longe dos tiros.',
     prompt[1] + ' Desvie no instante do impacto para deixar uma sombra. Recarga de 1 segundo.',
     'Escolha esta arma ao subir de nível. Ela devolve dois tiros frontais. Cada carga volta em 5 segundos. Lasers atravessam o escudo.',
+    'Vanguarda e Arcade. Colete até 3 cristais. ' + (padLive?'Aperte Y':source==='touch'?'Toque no cristal acima da esquiva':'Pressione Q ou E') + ' para atravessar vários alvos com um feixe.',
   ][lesson];
   words(txt, a, b + 75, m, wide ? 19 : 15, mutedBlue);
   btn('prev', 'Anterior', wide ? U / 2 - 275 : 16, H - 85, wide ? 252 : 156, () => {
-    lesson = (lesson + 2) % 3;
+    lesson = (lesson + 3) % 4;
   });
   btn(
     'more',
-    lesson === 2 ? 'Concluir' : 'Próximo',
+    lesson === 3 ? 'Concluir' : 'Próximo',
     U / 2 + 7,
     H - 85,
     wide ? 252 : 156,
     () => {
-      if (lesson === 2) goBack();
+      if (lesson === 3) goBack();
       else lesson++;
     },
     true,
