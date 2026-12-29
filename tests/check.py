@@ -237,6 +237,48 @@ for w, h in [(360, 640), (960, 540)]:
       tap("equip");
       return !forgeFrames && db.active === 2 && db.cash === 80 && db.chips === 1;
     }""")
+    test(f"audio routes and preview {w}", """() => {
+      goHome();
+      openMixer();
+      draw();
+      if (cueForScene() !== 'menu') return false;
+      const tracks = new Set();
+      for (let i = 0; i < 10; i++) {
+        changePreview(1);
+        tracks.add(cueForScene());
+        if (!libraryAudio[cueForScene()]) return false;
+      }
+      closeMixer();
+      if (tracks.size !== 10 || scene !== 'home') return false;
+      journey();
+      if (cueForScene() !== 'story') return false;
+      showBase();
+      if (cueForScene() !== 'base') return false;
+      openBay();
+      if (cueForScene() !== 'hangar') return false;
+      showBase();
+      selected = 1;
+      depart(true);
+      beginFlight();
+      if (cueForScene() !== 'meteor') return false;
+      pause();
+      openMixer();
+      draw();
+      dockKey('ArrowDown');
+      dockKey('ArrowRight');
+      changePreview(1);
+      if (cueForScene() !== 'alien') return false;
+      goBack();
+      goBack();
+      if (mode !== 'play' || cueForScene() !== 'meteor') return false;
+      tick = 1080;
+      encounter();
+      if (cueForScene() !== 'flight') return false;
+      phase = 2;
+      return cueForScene() === 'boss';
+    }""")
+    a.reload()
+    test(f"saved mixer {w}", "levelsAudio[1] === 70 && muted")
     a.close()
 
 routes = """(path) => {
