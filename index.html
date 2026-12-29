@@ -3075,68 +3075,269 @@ function panelInfo() {
     isEvent ? () => depart(false) : end || lost ? goHome : () => acknowledge(true),
   );
 }
-function capsule(x, y, n, open) {
+// Compartimento de criogenia. Todos os berços compartilham a mesma seção e a mesma linha de piso.
+function berth(x, y, s, number, open = 0) {
   c.save();
   c.translate(x, y);
-  c.scale(n, n);
-  pane(-45, -92, 90, 186, '#31475c', '#9db6c7', 16);
-  pane(-39, -85, 78, 171, '#071a2b', frost, 17);
-  ellipse(0, -43, 17, 19, '#315373');
-  ellipse(0, -44, 14, 16, '#142a44');
-  poly(
-    '#829db2',
-    -11,
-    -29,
-    11,
-    -29,
-    25,
-    -16,
-    19,
-    12,
-    14,
-    17,
-    13,
-    68,
-    3,
-    68,
-    0,
-    25,
-    -3,
-    68,
-    -13,
-    68,
-    -14,
-    17,
-    -19,
-    12,
-    -25,
-    -16,
+  c.scale(s, s);
+  const tint = open > 0.4 ? '#ffda90' : '#5cf6f1';
+  const metal = c.createLinearGradient(-51, 0, 51, 0);
+  ['#263c58', '#92acc4', '#354a68', '#17263e', '#516886', '#1c3048'].forEach((v, i) =>
+    metal.addColorStop(i / 5, v),
   );
-  poly('#243f5a', -11, -26, 11, -26, 17, -17, 11, -4, 10, 15, -10, 15, -11, -4, -17, -17);
-  box(-9, -15, 18, 5, ice);
-  box(-5, 3, 10, 4, amber);
-  for (let j of [-1, 1]) {
-    line(j * 21, -14, j * 23, 19, '#537695', 8);
-    line(j * 9, 25, j * 9, 59, '#44617e', 5);
-    box(j * 21 - 4, 9, 8, 3, white);
-  }
-  ellipse(0, -43, 11, 6, '#32c2dc');
-  line(-6, -45, 5, -45, snow, 1.3);
-  if (open > 0)
-    for (let j = 0; j < 42; j++) {
-      let h = (j * 3 + T * 17) % 120;
-      box(sin(j * 35) * 35, 58 - h, 1, 2, '#9edffa80');
-    }
-  for (let i of [-1, 1]) {
+  // Condutos de refrigeração, trilhos e encaixes de serviço.
+  for (let side of [-1, 1]) {
     c.save();
-    c.scale(i, 1);
-    c.translate(open * 36, 0);
-    pane(0, -79, 34, 154, '#57b6d560', '#90dbff95', 10);
-    box(2, -62, 2, 120, '#bdfbff9c');
+    c.scale(side, 1);
+    box(32, -145, 10, 251, '#182d44');
+    box(34, -144, 2, 250, '#577591');
+    for (let v = -140; v < 95; v += 13) box(31, v, 12, 4, '#071323');
+    for (let y of [-72, 47]) {
+      box(36, y, 18, 36, '#263956');
+      box(43, y, 10, 4, '#758ba2');
+      box(48, y + 8, 5, 22, '#0b1628');
+    }
     c.restore();
   }
-  for (let j = 0; j < 3; j++) box(-22 + j * 15, 81, 10, 3, aqua);
-  glow(0, -55, 48);
+  pane(-48, -105, 96, 211, metal, '#94acc6', 14);
+  pane(-43, -99, 86, 198, '#060f21', '#071321', 13);
+  let inside = c.createLinearGradient(0, -87, 0, 87);
+  inside.addColorStop(0, '#367fa0');
+  inside.addColorStop(0.27, '#459ab1');
+  inside.addColorStop(0.68, '#14354e');
+  inside.addColorStop(1, '#00152b');
+  c.beginPath();
+  c.roundRect(-35, -85, 70, 168, 29);
+  c.fillStyle = inside;
+  c.fill();
+  c.save();
+  c.clip();
+  halo(0, -42, 54, '#65fcff', 0.82);
+  // Passageiros em contraluz, com respirador e uniforme de suspensão.
+  let t = rich ? T : 0;
+  c.save();
+  c.translate(0, 1.2 * sin(t * 1.5 + number));
+  let suit = '#0c2339';
+  for (let j of [-1, 1]) {
+    c.save();
+    c.scale(j, 1);
+    poly(
+      suit,
+      0,
+      -35,
+      6,
+      -35,
+      7,
+      -29,
+      16,
+      -25,
+      21,
+      -19,
+      21,
+      -4,
+      24,
+      12,
+      23,
+      26,
+      19,
+      30,
+      18,
+      21,
+      16,
+      3,
+      13,
+      -6,
+      12,
+      5,
+      15,
+      18,
+      11,
+      50,
+      10,
+      71,
+      14,
+      77,
+      3,
+      77,
+      2,
+      51,
+      0,
+      21,
+    );
+    poly('#28465a', 4, -27, 16, -24, 18, -20, 7, -21, 1, -15);
+    poly('#224156', 5, 13, 12, 12, 10, 39, 6, 45);
+    line(13, -2, 15, 5, '#3c6779', 1.5);
+    box(18, 7, 6, 3, '#477587');
+    line(7, -38, 12, -29, '#11263a', 2.2);
+    c.restore();
+  }
+  box(-6, -30, 12, 49, suit);
+  box(-12, 4, 24, 4, '#375368');
+  box(-4, 3, 8, 6, '#0d1f34');
+  ellipse(0, -44, 10, 14, '#102439');
+  ellipse(0, -50, number % 2 ? 11 : 10, 10 + (number % 3), '#102439');
+  if (number % 3 === 1) ellipse(-7, -57, 6, 6, '#102439');
+  if (number % 3 === 0) ellipse(0, -48, 12, 14, '#102439');
+  poly('#284960', -7, -42, 0, -44, 7, -42, 4, -35, -4, -35);
+  line(-4, -40, 4, -40, '#88e4e9', 1);
+  box(-7, -14, 14, 7, '#244360');
+  box(-4, -12, 8, 2, tint);
+  c.restore();
+  for (let n = 0; n < 28; n++) {
+    let a = (n * 23 + t * (4 + (n % 7))) % 169;
+    circle(28 * sin(number + n * 4.76), 84 - a, n % 4 ? 0.48 : 1, '#dbfeff87');
+  }
+  c.restore();
+  for (let j of [-1, 1]) {
+    c.save();
+    c.scale(j, 1);
+    c.translate(39 * open, 0);
+    let glass = c.createLinearGradient(0, 0, 35, 0);
+    glass.addColorStop(0, '#4fc8ef09');
+    glass.addColorStop(0.68, '#4fc8ef26');
+    glass.addColorStop(1, '#56eaf38c');
+    c.beginPath();
+    c.roundRect(-35, -85, 70, 168, 29);
+    c.clip();
+    box(0, -85, 36, 171, glass);
+    poly('#d4ffff26', 0, -45, 34, -71, 34, -59, 0, -33);
+    poly('#d4ffff10', 0, -28, 35, -55, 35, -52, 0, -25);
+    line(30, -57, 30, 57, '#c2fbff88', 1.3);
+    if (open) line(1, -85, 1, 85, '#abf9ff', 2);
+    c.restore();
+  }
+  c.beginPath();
+  c.roundRect(-35, -85, 70, 168, 29);
+  c.lineWidth = 1.5;
+  c.strokeStyle = '#97d8e0';
+  c.stroke();
+  for (let j of [-1, 1]) {
+    box(j * 40 - 1, -51, 2, 102, tint);
+    glow(40 * j, -37, 21);
+    for (let v of [-81, 57]) {
+      box(j * 44 - 5, v, 10, 24, '#132338');
+      box(j * 44 - 4, v + 1, 8, 17, '#6c859d');
+      box(j * 44 - 3, v + 6, 6, 10, '#354d67');
+    }
+  }
+  pane(-27, -108, 54, 19, '#0b1c32', '#627d94', 5);
+  midText('A–0' + number, 0, -98, 12, snow);
+  box(-18, -85, 36, 3, '#ddfeff');
+  glow(0, -83, 43);
+  pane(-51, 82, 102, 30, metal, '#8095aa', 6);
+  pane(-38, 85, 76, 21, '#061529', '#34465c', 4);
+  for (let n = 0; n < 8; n++) {
+    let px = -30 + n * 8,
+      h = 2 + abs(6 * sin(n * 2.9 + t * 1.4 + number));
+    box(px, 96 - h / 2, 5, h, n === 7 ? '#20455b' : tint);
+  }
+  if (open > 0)
+    for (let j of [-1, 1]) {
+      let px = j * (31 + open * 37);
+      line(px, -57, px, 56, '#bff9ff', 1.3);
+      glow(px, 44, 17);
+    }
+  box(-53, 112, 106, 5, '#0b1325');
+  box(-38, 116, 76, 2, tint);
+  c.restore();
+}
+function cryoHall(ending = false) {
+  const h = H - 188,
+    x = U / 2,
+    t = rich ? T : 0;
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, U, h);
+  c.clip();
+  const top = wide ? 47 : 84,
+    floor = h - (wide ? 43 : 80),
+    space = floor - top;
+  const n = ending ? 1 : wide ? 5 : 3,
+    pitch = min(U / (n + 0.15), space * 0.59),
+    scale = min(pitch / 128, space / 251),
+    y = floor - 118 * scale;
+  const panel = c.createLinearGradient(0, 0, 0, h);
+  ['#071222', '#1c364e', '#09182d', '#050b17', '#24435b'].forEach((k, i) =>
+    panel.addColorStop(i * 0.25, k),
+  );
+  box(0, 0, U, h, panel);
+  if (ending) {
+    voidSky(U, h, t);
+    globe(9, wide ? x - U * 0.16 : x - 62, h * 0.86, h * 0.65, t);
+    sunburst(x - h * 0.18, h * 0.28, 78);
+  }
+  for (let j = -9; j <= 9; j++) {
+    let a = x + (j + 0.5) * pitch;
+    if (!ending) {
+      box(a - 10, top, 20, space, '#0a1527');
+      box(a - 6, top, 12, space, '#253953');
+      box(a - 4, top, 2, space, '#466481');
+      for (let m = 0; m < 7; m++) box(a - 5, top + 20 + m * 34, 10, 5, '#081426');
+    }
+    line(a, floor, x + (a - x) * 1.6, h, '#51658066', 2);
+  }
+  box(0, floor - 9, U, 10, '#091321');
+  box(0, floor - 8, U, 1, '#506d87');
+  if (ending) {
+    for (let side of [-1, 1]) {
+      let u = side < 0 ? 0 : U - 18;
+      box(u, top, 18, space, '#17263e');
+      box(u + 5, top, 5, space, '#39506c');
+      for (let m = 0; m < 5; m++) box(u + 3, top + 18 + m * 56, 11, 4, '#0c1423');
+    }
+    box(0, floor, U, h - floor, '#132036');
+  }
+  for (let i = 0; i < n; i++) {
+    let a = x + (i - (n - 1) / 2) * pitch;
+    for (let side of [-1, 1]) {
+      let xx = a + side * 37 * scale;
+      box(xx - 5 * scale, top, 10 * scale, y - top - 103 * scale, '#17273c');
+      box(xx - 3 * scale, top, 2 * scale, y - top - 103 * scale, '#687b95');
+    }
+    if (!wide) {
+      pane(a - pitch * 0.4, top + 9, pitch * 0.8, 30, '#192c43', '#435a72', 5);
+      for (let m = 0; m < 9; m++) box(a - 32 + m * 7.5, top + 15, 5, 16, '#081224');
+      box(a - 18, top + 40, 36, 2, ending ? amber : aqua);
+    }
+    halo(a, y - 30, 107, '#346d9c', 0.26);
+    berth(a, y, scale, i + 1, ending ? clamp((sceneAge - 145) / 98, 0, 1) : 0);
+    ellipse(a, floor + 3, pitch * 0.45, 6, '#03091a98');
+    let g = c.createLinearGradient(0, floor, 0, h);
+    g.addColorStop(0, '#45eee94f');
+    g.addColorStop(1, '#2798bb00');
+    poly(g, a - 32 * scale, floor, a + 32 * scale, floor, a + 53 * scale, h, a - 53 * scale, h);
+    if (rich)
+      for (let q = 0; q < 3; q++) {
+        c.globalAlpha = 0.13;
+        stamp(clouds[q][0], a + sin(t * 0.54 + i * 17 + q) * 24, floor - 12 - q * 5, 141, 41);
+        c.globalAlpha = 1;
+      }
+  }
+  for (let j of [-1, 1]) {
+    c.save();
+    c.translate(x, 0);
+    c.scale(j, 1);
+    poly('#071424', 0, 0, x, 0, x, top + 20, x - 33, top, 0, top);
+    line(0, top, x - 33, top, '#678399', 1);
+    for (let m = 0; m < 3; m++) box(x - 32 - m * 9, top - 12, 6, 3, '#728198');
+    c.restore();
+  }
+  let status = ending ? 'ENERGIA RESTAURADA' : 'ENERGIA DE RESERVA',
+    tone = ending ? aqua : amber;
+  if (wide) {
+    tx('BASE ZERO   /   ALA DE CRIOGENIA', 26, top / 2, 18, snow);
+    tx(status, U - 32, top / 2, 16, tone, 'right');
+  } else {
+    midText('BASE ZERO   /   ALA DE CRIOGENIA', x, 27, 16, snow);
+    midText(status, x, 56, 13, tone);
+  }
+  let a = wide ? U - 275 : x - 122,
+    b = wide ? top / 2 : 56;
+  c.globalAlpha = ending ? 1 : 0.72 + 0.24 * sin(4 * t);
+  box(a - 11, b - 7, 21, 14, tone);
+  box(a - 9, b - 5, 17, 10, ink);
+  box(a + 11, b - 3, 2, 6, tone);
+  for (let i = 0; i < (ending ? 3 : 1); i++) box(a - 8 + 6 * i, b - 4, 4, 8, tone);
   c.restore();
 }
 function storyScene() {
@@ -3145,16 +3346,13 @@ function storyScene() {
     y = H * 0.4,
     end = scene === 'ending';
   if (end) {
-    globe(9, x - 111, y, 148, T);
-    station(x + 50, y - 60, 72, T, 3);
-    capsule(x + 82, y + 38, 1.15, clamp((sceneAge - 150) / 95, 0, 1));
+    cryoHall(true);
   } else if (story === 0) {
     globe(9, x, H * 0.83, 260 + u * 28, T);
     box(0, 0, U, H, 'rgba(3,6,22,' + 0.69 * u + ')');
     sunburst(x - 84, H * 0.83 - 253, 135 * (1 - u) + 1);
   } else if (story === 1) {
-    station(x - 95, y, 121, T, 0);
-    for (let i = 3; i >= 0; i--) capsule(x + 45 + i * 67 - u * 32, y + 13 * i, 1.13 - i * 0.12, 0);
+    cryoHall();
   } else if (story === 2) {
     station(x, y - 60, 145, T, 1);
     sparks(x, y + 61, 86, T, false);
@@ -3167,12 +3365,12 @@ function storyScene() {
   }
   box(0, H - 188, U, 188, '#020b1ae6');
   let lineText = end
-    ? 'Bem-vindos a Terra Nova.'
+    ? 'A primeira cápsula se abre. Bem-vindos a Terra Nova.'
     : [
         'O mundo que conhecíamos acabou.',
-        'Na última estação em operação, milhares de pessoas ainda dormem.',
-        'A energia está acabando. Só resta um piloto em condições de voar.',
-        'Terra Nova pode nos receber. Precisamos abrir caminho para levar todos até lá.',
+        'A última estação abriga milhares de pessoas em sono criogênico.',
+        'A energia que as mantém vivas está acabando. Só você pode pilotar.',
+        'Abra caminho para a Base Zero. Seu destino é Terra Nova.',
       ][story];
   words(lineText, x, H - 155, min(660, U - 28), wide ? 22 : 16, snow, wide ? 29 : 22, 'center');
   box(0, H - 188, U * (end ? sceneAge / 420 : (story + u) / 4), 2, aqua);
