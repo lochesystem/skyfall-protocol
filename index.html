@@ -434,7 +434,7 @@ function wideHUD(){
   c.save();c.translate(R-77-k*dodgeKey.x,555-k*dodgeKey.y);c.scale(k,k);dodgeButton();c.restore();
   if(padLive&&!drag)label('RB',R-77,602,17,ice)
  }
- if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
+ if(travel===2)hiveHUD();else if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
 else if(tick<127)banner(['OPERAÇÃO SKYFALL','MARÉ VERMELHA','ÚLTIMA FRONTEIRA'][run],'RUN 0'+(run+1)+'   /   '+(campaign?planets[targetId][0]:areas[run]));
  if(tick>=1392&&tick<1490)banner('INTERCEPTAÇÃO','RUN 0'+(run+1)+'   /   REFORÇOS',gold);
  if(phase===2&&wait%48<41)banner(names[run],run===2?'DESTRUA AS DUAS TORRES':'ALERTA   /   CLASSE TITÃ',red)
@@ -675,10 +675,10 @@ function boom(x,y,r){bursts.push({x,y,r,age:0});shake=max(shake,r/11);fx(1)}
 // Cada projétil hostil mantém a identidade de sua origem.
 function damage(e,n,point){
 if(e.dead||e.hp<=0||e.t===5&&(!e.ready||locked())||e.t===8&&!boss.ready)return;
-let blocked=min(e.armor,n);e.armor-=blocked;e.hp-=n-blocked;e.hit=4;if(e.hp>0){if(e.rock)spray(e,point,false);return}
+let blocked=min(e.armor,n);e.armor-=blocked;e.hp-=n-blocked;e.hit=4;if(e.hp>0){if(e.brood!=null)rupture(e,point,false,blocked>0);else if(e.rock)spray(e,point,false);return}
 e.dead=true;enemy.splice(enemy.indexOf(e),1);
 hostile=hostile.filter(b=>b.owner!==e.id);
-if(e.gem&&++marks>=3||e.leader)bonus=true;score+=e.val;kills++;if(phase<3&&!travel)p.xp+=[0,1,2,2,5,0,1,1,0][e.t];if(e.rock)spray(e,point,true);else boom(e.x,e.y,e.w*.86);
+if(e.gem&&++marks>=3||e.leader)bonus=true;score+=e.val;kills++;if(phase<3&&!travel)p.xp+=[0,1,2,2,5,0,1,1,0][e.t];if(e.brood!=null)rupture(e,point,true,false);else if(e.rock)spray(e,point,true);else boom(e.x,e.y,e.w*.86);
 if(e===boss){for(let m of enemy)m.dead=true;enemy=[];phase=4;wait=0;hostile=[];shots=[];flash=9;if(campaign)bankVictory()}
 }
 // A janela perfeita observa também o lugar deixado pela nave por 7 passos.
@@ -708,7 +708,7 @@ function beamHit(x,y,n){danger((a,b)=>abs(a-x)<10&&b>y,n)}
 function hit(n){if(p.inv||p.dash||phase===4||mode!=='play')return;let used=min(n,p.shield);p.shield-=used;p.hp-=n-used;
 if(campaign&&db.j.kit&&p.hp>0&&p.hp<maxHP()*.3){db.j.kit=false;p.hp+=15;fx(2);save()}p.inv=65;shake=5;fx(3);
 if(p.hp<=0){boom(p.x,p.y,56);if(--p.life){p.hp=maxHP();p.inv=160;p.x=180;p.y=536}else{p.hp=0;mode='lost';handleLoss()}}}
-function overlaps(e,x,y,r){if(e.rock)return hypot(x-e.x,y-e.y)<e.r*.89+r;let a=abs(e.x-x),b=abs(e.y-y);if(e.t===5&&run)return run===1?hypot(a,b)<77+r:a<70+r&&b<74+r;return e.t===5?(a<133+r&&b<46+r||a<32+r&&b<73+r):a<e.w*.42+r&&b<e.h*.32+r||a<e.w*.14+r&&b<e.h*.46+r}
+function overlaps(e,x,y,r){if(e.brood!=null)return hiveHit(e,x,y,r);if(e.rock)return hypot(x-e.x,y-e.y)<e.r*.89+r;let a=abs(e.x-x),b=abs(e.y-y);if(e.t===5&&run)return run===1?hypot(a,b)<77+r:a<70+r&&b<74+r;return e.t===5?(a<133+r&&b<46+r||a<32+r&&b<73+r):a<e.w*.42+r&&b<e.h*.32+r||a<e.w*.14+r&&b<e.h*.46+r}
 function resolveShots(){for(let b of shots){if(landscape&&!b.kind&&b.dx===0&&b.aimed!==true){
  b.aimed=true;
  let target=enemy.filter(e=>e.y>0&&e.y<b.y-60&&abs(e.x-b.x)<min(90,(b.y-e.y)*.24)&&!(e===boss&&locked())).sort((a,z)=>abs(a.x-b.x)-abs(z.x-b.x))[0];
@@ -737,7 +737,7 @@ used.push(e);arcs.push({x,y,u:e.x,v:e.y,life:10});x=e.x;y=e.y;damage(e,30-i*5)}
 function fire(e,x,y,a,v){hostile.push({x,y,dx:sin(a)*v,dy:cos(a)*v,owner:e.id,damage:e.t===4?25:e.t===6?10:16})}
 function act(e){
 let {t,dir}=e,u=++e.age;e.hit=max(0,(e.hit||0)-1);
-if(e.rock){stoneStep(e);return}if(e.flank)return flank(e);
+if(e.brood!=null)return pulseCycle(e);if(e.rock){stoneStep(e);return}if(e.flank)return flank(e);
 if(t===8){
 e.x=boss.x+99*dir;e.y=boss.y+11;if(!boss.ready)return;
 let m=(u+(dir>0?100:0))%210;
@@ -822,7 +822,7 @@ p.bank+=(clamp(dx,-1,1)-p.bank)*(drag ? .36 : .16);
 let mag=max(1,hypot(dx,dy));p.x=clamp(p.x+(p.dash?(landscape?10:7.4):p.spd*(landscape?1.64:1)*(campaign?lateral(db.active):1))*dx/mag,L+16,R-16);p.y=clamp(p.y+(p.dash?7.4:p.spd)*dy/mag,landscape?88:phase===3?78:59,landscape?563:581);p.inv=max(0,p.inv-1);
 if(--p.cd<=0&&shoot){p.cd=p.rate;fx(0);for(let side of [-1,1])for(let j=0;j<=p.split;j++)shots.push({x:p.x+side*(6+j*4),y:p.y-15,dx:j*side*.79,power:p.dmg*(j?.65:1)})}
 if(travel===1)moveEjecta();weapons(shoot);if(phase===4)return;resolveShots();if(phase===4)return;
-stage();for(let e of enemy){let ox=e.x;act(e);e.bank+=(clamp((e.x-ox)*.59,-1,1)-e.bank)*.21;if(!e.rock||e.type!==0||e.age>13)danger((x,y)=>overlaps(e,x,y,3),e.rock?e.contact:e.t===4?38:e.t===7?32:e.t===6?11:22);
+stage();for(let e of enemy){let ox=e.x;act(e);e.bank+=(clamp((e.x-ox)*.59,-1,1)-e.bank)*.21;if(!(travel===2&&tick>=459&&tick<515)&&(!e.rock||e.type!==0||e.age>13))danger((x,y)=>overlaps(e,x,y,3),e.rock?e.contact:e.t===4?38:e.t===7?32:e.t===6?11:22);
 if(e.t===7&&overlaps(e,p.x,p.y,3)&&!p.dash){e.dead=true;boom(e.x,e.y,23)}}
 enemy=enemy.filter(e=>!e.dead&&e.y<692&&e.x>L-70&&e.x<R+70);
 hostile=hostile.filter(b=>{
@@ -858,7 +858,7 @@ if(p.perfect>24)circle(p.ox,p.oy,6+(42-p.perfect)*2,'#d9a7ff',2);
 
 let {x,y}=p;
 if(rich){stamp(campaign?silhouettes[db.active]:shadows[0],x+15,y+24,44,48);for(let i=1;i<trail.length;i++)for(let j of [-1,1])line(trail[i-1][0]+j*8,trail[i-1][1]+12+i*4,trail[i][0]+j*8,trail[i][1]+16+i*4,'#64ffff80',4-i/4)}
-bank(x,y,p.bank,.42);if(p.dash||p.inv%8<5)jet(x,y,44,tick);c.restore();
+bank(x,y,p.bank,.42);if(p.dash||p.inv%8<5)jet(x,y,44,tick);else if(travel===2){c.globalAlpha=.65;jet(x,y,44,tick)}c.restore();
 if(p.mods.includes(9))for(let i of [-1,1]){let [a,b]=satellites(i);glow(a,b,27,2);stamp(flightShip(),a,b,18,20)}
 if(p.mods.includes(6)){
 let k=p.pulse?white:p.cells.includes(0)?'#69ffbd':'#7892a750';
@@ -963,7 +963,7 @@ if(!rich)return;
 sky();for(let i=0;i<26;i++){let a=(i*97)%360,b=(i*149+world*1.6)%740-50;box(a,b,1,7+i%16,'#b9fdff44')}
 for(let i=0;i<5;i++){let a=i%2?358:0,b=(i*234+world*.74)%1070-170;glow(a,b,238,i%2?0:1)}
 }
-function plane(e){if(e.rock)return meteor(e);if(e.leader){circle(e.x,e.y,44,amber,2);label("LÍDER",e.x,e.y-49,15,amber)}scanner(e);if(e.t===8||e.t===5&&run)return bossPiece(e);
+function plane(e){if(e.brood!=null)return bioArt(e);if(e.rock)return meteor(e);scanner(e);if(e.t===8||e.t===5&&run)return bossPiece(e);
 let {x,y,w,h,t}=e,ship=t===5?carrier:ships[t===6?2:t===7?1:t];
 c.save();c.globalAlpha=.42;stamp(shadows[t],x+11,y+18,w,h);c.restore();
 bank(x,y,e.bank,t===5?-.072:-.39);
@@ -1006,7 +1006,7 @@ box(310,4,42,28,'#1a3149');for(let j of [324,333])box(j,12,4,12,white);
 rack();if(mode==='play'&&phase!==4)dodgeButton();
 if(phase===3){box(0,36,360,19,'#180e21d9');label(names[run],10,49,10,red,'left');box(79,42,270,6,'#501932');box(79,42,270*boss.hp/boss.max,6,locked()?ice:red)}
 if(p.perfect>0){box(101,62,158,19,'#200d3dea');label('ESQUIVA PERFEITA',180,76,11,'#ebc1ff')}
-if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
+if(travel===2)hiveHUD();else if(travel){let s=travel===1?'METEOROS   '+min(3,marks)+'/3':'EMBOSCADA';label((bonus?'BÔNUS  +  ': '')+s+'    '+Math.ceil(((travel===1?1080:1320)-tick)/60)+'s',180,landscape?92:66,landscape?21:15,bonus?aqua:amber)}
 else if(tick<127)banner(['OPERAÇÃO SKYFALL','MARÉ VERMELHA','ÚLTIMA FRONTEIRA'][run],'RUN 0'+(run+1)+'   /   '+(campaign?planets[targetId][0]:areas[run]));
 if(tick>=1392&&tick<1490)banner('INTERCEPTAÇÃO','RUN 0'+(run+1)+'   /   REFORÇOS',gold);
 if(phase===2&&wait%48<41)banner(names[run],run===2?'DESTRUA AS DUAS TORRES':'ALERTA   /   CLASSE TITÃ',red)
@@ -1049,12 +1049,12 @@ if(landscape&&rotated){
 if(mode==='dock')return dockDraw();c.imageSmoothingEnabled=false;
 c.save();if(mode==='play'&&rich)c.translate(round(shake*sin(tick*2)),round(shake*cos(tick*4)));city();
 if(mode!=='title'){
-for(let b of shots){if(b.kind){special(b);continue}box(b.x-2,b.y,4,23,'#15dffe72');box(b.x-2,b.y,4,12,ice);box(b.x-1,b.y,2,9,white);glow(b.x,b.y,18)}
-for(let e of enemy)plane(e);if(travel===1)sparksInOrbit();
+if(travel===2)hiveGate();for(let b of shots){if(b.kind){special(b);continue}box(b.x-2,b.y,4,23,'#15dffe72');box(b.x-2,b.y,4,12,ice);box(b.x-1,b.y,2,9,white);glow(b.x,b.y,18)}
+for(let e of enemy)plane(e);if(travel===1)sparksInOrbit();if(travel===2)bloom();
 if(phase===4&&wait<120)plane(boss);
 playerArt();if(p.shield)circle(p.x,p.y,26,ice,2);circle(p.x,p.y,4,ink);circle(p.x,p.y,2,white);
 for(let b of bursts)blast(b);
-for(let b of hostile){if(b.guided!=null){line(b.x,b.y,b.x-6*b.dx,b.y-6*b.dy,gold,3);circle(b.x,b.y,7,gold,1)}glow(b.x,b.y,26,2);circle(b.x,b.y,5.5,'#6a1037');circle(b.x,b.y,4.5,'#ff2865');circle(b.x,b.y,2.7,'#fff79c')}
+for(let b of hostile){if(b.spore){sporeArt(b);continue}if(b.guided!=null){line(b.x,b.y,b.x-6*b.dx,b.y-6*b.dy,gold,3);circle(b.x,b.y,7,gold,1)}glow(b.x,b.y,26,2);circle(b.x,b.y,5.5,'#6a1037');circle(b.x,b.y,4.5,'#ff2865');circle(b.x,b.y,2.7,'#fff79c')}
 if(flash){c.globalAlpha=flash/16;box(L-30,-30,W+70,720,white);c.globalAlpha=1}
 }c.restore();if(drag&&mode==='play'&&phase!==4)drawStick();if(mode!=='title')hud();if(mode!=='play')menu();if(['won','lost','pause'].includes(mode)){box(76,514,208,49,ink);label('MENU PRINCIPAL',180,545,landscape?18:14,ice)}if(stats)label(round(fps)+' FPS',L+9,584,landscape?17:12,gold,'left')
 }
@@ -2273,7 +2273,7 @@ function beginFlight() {
   p.shield = p.levels[5] * 40;
   p.cells.fill(0);
   marks = 0;
-  pendingChips.length=ejecta.length=0;
+  pendingChips.length=ejecta.length=husks.length=0;hiveFall=-1;
   bonus = false;
   travel = launchEvent ? selected % 3 : 0;
   if (terrainId !== targetId) makeTerrain(targetId);
@@ -2392,21 +2392,541 @@ function advanceStory() {
   if (++story >= 4) goBack();
   else sceneAge = 0;
 }
-function encounter() {
-  if (travel === 1) rain();
-  if (travel === 2) {
-    if (tick === 90 || tick === 330)
-      for (let i = -5; i <= 5; i++) spawn(6, 180 + i * W * 0.049, -26 - abs(i) * 18, i < 0 ? -1 : 1);
-    if (tick === 572) {
-      let e = spawn(4, 180, -30, 1);
-      e.leader = true;
-      e.hp = e.max = 295;
-      e.v = 0.89;
+// Colmeia de Íris. O corpo e as asas são desenhados em resolução nativa.
+// Dezesseis poses por espécie, geradas sob demanda e reutilizadas entre viagens.
+const molts = [[], [], []],
+  husks = [];
+let hiveFall = -1;
+function molt(kind, frame) {
+  const big = kind === 2,
+    elite = kind === 1,
+    n = big ? 188 : 80;
+  const t = (TAU * frame) / 16,
+    flex = sin(t),
+    curl = cos(t);
+  const night = '#09091e',
+    deep = '#281436',
+    violet = '#6b306c',
+    rose = '#ff4b94',
+    jade = '#49ffce';
+  const [shadow, base, mid, light, glint] = [
+    ['#153057', '#14667c', '#12aea8', '#85ffc6', '#eeffdc'],
+    ['#3d1656', '#773596', '#b95cdb', '#faadeb', '#fff6fc'],
+    ['#452454', '#90436a', '#d57774', '#ffce89', '#fffbd5'],
+  ][kind];
+  return (molts[kind][frame] = bake(n, n, () => {
+    c.translate(0, n / 2);
+    function scalePlate(...v) {
+      c.beginPath();
+      for (let i = 0; i < v.length; i += 2) c.lineTo(v[i], v[i + 1]);
+      c.closePath();
+      c.strokeStyle = night;
+      c.lineWidth = 3;
+      c.lineJoin = 'round';
+      c.stroke();
+      c.fillStyle = base;
+      c.fill();
+    }
+    function bead(x, y, r, color) {
+      circle(x, y, r + 1.4, night);
+      circle(x, y, r, color);
+      circle(x - r * 0.22, y - r * 0.26, r * 0.57, glint);
+    }
+    mirror(n, () => {
+      if (big) {
+        // Antenas, asas nervuradas e coroa de espinhos.
+        for (let j = 0; j < 3; j++) {
+          let x = 24 + j * 9,
+            y = -20;
+          for (let k = 1; k <= 14; k++) {
+            let u = 24 + j * 9 + k * 1.34 + sin(k * 0.41 + t + j) * k * 0.62,
+              v = -20 - k * (3.6 - j * 0.52);
+            line(x, y, u, v, k % 2 ? mid : violet, 3 - k * 0.16);
+            x = u;
+            y = v;
+          }
+          bead(x, y, 2, jade);
+        }
+        for (let j = 0; j < 3; j++) {
+          c.save();
+          c.translate(22 + j * 5, -8 + j * 7);
+          c.rotate(flex * 0.17 + j * 0.46);
+          c.scale(0.78, 0.84);
+          scalePlate(0, 9, 1, -14, 20, -32, 46, -43, 37, -28, 34, -9, 23, 5, 15, 13);
+          poly(shadow, 2, 8, 35, -28, 33, -10, 21, 6, 14, 11);
+          poly(light, 1, -11, 21, -31, 45, -42, 32, -30, 12, -13, 4, 1);
+          poly(glint, 10, -18, 22, -31, 42, -40, 23, -29);
+          for (let k = 0; k < 4; k++) {
+            let x = 13 + 5 * k,
+              y = -5 - k * 4;
+            poly(deep, x - 4, y + 11, x + 2, y, x + 6, y - 2, x + 1, y + 8);
+            poly(rose, x - 2, y + 8, x + 2, y + 1, x + 4, y, x + 1, y + 6);
+          }
+          c.restore();
+        }
+        // Garras articuladas.
+        c.save();
+        c.translate(34, 4);
+        c.rotate(0.13 * curl);
+        scalePlate(-10, -10, 5, -19, 23, -8, 29, 11, 23, 33, 9, 47, 15, 25, 10, 13, -6, 7);
+        poly(light, 7, -16, 22, -7, 27, 11, 22, 30, 16, 36, 21, 17, 16, -1);
+        poly(glint, 19, -7, 23, -3, 27, 12, 22, 24, 24, 10);
+        poly(shadow, 1, -5, 13, 2, 18, 13, 14, 29, 12, 13, 0, 8);
+        bead(9, -3, 5, jade);
+        bead(18, 8, 2, rose);
+        c.restore();
+      }
+      if (elite) {
+        c.save();
+        c.rotate(0.15 * flex);
+        scalePlate(6, 5, 11, -12, 29, -23, 25, -12, 36, -4, 34, 13, 22, 28, 25, 12, 17, 8);
+        poly(light, 10, -8, 28, -22, 21, -9, 33, -3, 30, 8, 26, -1);
+        poly(mid, 32, 1, 33, 11, 24, 23, 28, 11);
+        poly(shadow, 16, -4, 23, -5, 28, 5, 22, 9, 11, 3);
+        bead(22, 2, 4, '#ffad36');
+        for (let j = 0; j < 3; j++) line(10 + j * 4, -9 - j * 3, 14 + j * 4, -7 - j * 3, glint, 1);
+        c.restore();
+      }
+      if (!big && !elite) {
+        c.save();
+        c.rotate(0.31 * flex);
+        scalePlate(3, 6, 9, -9, 33, -22, 29, -6, 18, 8, 7, 12);
+        poly(light, 8, -5, 32, -21, 22, -7, 14, -3, 5, 6);
+        poly(shadow, 10, 8, 25, -6, 30, -14, 28, -5, 17, 7);
+        for (let j = 0; j < 3; j++) line(10 + 5 * j, 5 - 6 * j, 17 + 5 * j, 1 - 5 * j, jade, 2);
+        scalePlate(6, 7, 17, 4, 25, 8, 31, 21, 18, 14, 10, 15);
+        poly(light, 12, 7, 22, 8, 29, 18, 19, 11);
+        bead(20, -6, 3, rose);
+        c.restore();
+      }
+      c.save();
+      if (big) c.scale(1.85, 1.85);
+      for (let j = 0; j < 3; j++) {
+        let x = 5 + j * 4,
+          y = 11 - j * 3;
+        for (let k = 1; k <= 9; k++) {
+          let u = 5 + j * 4 + sin(t - k * 0.46 + j) * k * 0.61 + k * 0.57,
+            v = 11 - j * 3 + k * 2.3;
+          line(x, y, u, v, k > 7 ? rose : shadow, 3 - k * 0.2);
+          x = u;
+          y = v;
+        }
+      }
+      scalePlate(-1, 21, -1, -19, 8, -14, 15, -4, 13, 10, 7, 18, 3, 16);
+      poly(shadow, 0, -13, 13, -3, 11, 13, 0, 20);
+      for (let j = 0; j < 3; j++) {
+        let y = 6 + j * 4;
+        poly(mid, 0, y + 2, 10 - j * 2, y - 2, 7 - j * 2, y + 2, 0, y + 5);
+        line(1, y + 2, 8 - j * 2, y, light, 1.3);
+      }
+      scalePlate(1, -5, 3, -16, 11, -23, 14, -31, 16, -16, 12, -5, 5, 1);
+      poly(light, 4, -12, 13, -24, 14, -29, 14, -18, 7, -7);
+      poly(glint, 5, -14, 12, -23, 7, -13);
+      if (big)
+        for (let j = 0; j < 3; j++) {
+          bead(11 + j * 1.5, 1 + j * 4, 1.6, jade);
+        }
+      poly(night, 3, 7, 8, 9, 11, 18, 7, 25, 7, 16);
+      poly(light, 5, 9, 8, 11, 9, 17, 7, 21, 8, 16);
+      c.restore();
+    });
+    // A membrana ocular acompanha a contração da carapaça.
+    let z = big ? 2 : 1;
+    c.save();
+    c.translate(n / 2, 0);
+    c.scale(z, z);
+    circle(0, 0, 11, night);
+    circle(0, 0, 9, mid);
+    circle(0, 0, 8, deep);
+    for (let k = 0; k < 12; k++) {
+      let a = (k * TAU) / 12 + t * 0.5;
+      line(cos(a) * 9, sin(a) * 9, cos(a) * 10, sin(a) * 10, light, 1);
+    }
+    c.scale(1, 0.88 + 0.12 * curl);
+    circle(0, 0, 6.6, elite ? '#ff942a' : rose);
+    circle(0, 0, 4.7, elite ? '#ffff98' : '#ffdd99');
+    ellipse(0, 0, 1.8, 5, night);
+    circle(-2, -2, 1.65, white);
+    c.restore();
+  }));
+}
+function hatch(k, x, y, dir) {
+  let e = spawn(k === 1 ? 4 : 1, x, y, dir),
+    hp = [13, 62, 510 + 90 * run][k];
+  Object.assign(e, {
+    brood: k,
+    leader: k === 2,
+    rank: ['normal', 'elite', 'boss'][k],
+    armor: k === 1 ? 30 : 0,
+    ray: false,
+    max: hp,
+    hp,
+    val: [75, 340, 1650][k],
+    v: [2.94, 1.65, 0][k],
+    w: [48, 82, 232][k],
+    h: [40, 70, 155][k],
+  });
+  return e;
+}
+function swarm() {
+  if (hiveFall >= 0) return;
+  if ([1, 99, 212, 320, 417].includes(tick)) {
+    let total = landscape ? 9 : 5;
+    for (let i = 0; i < total; i++) {
+      let d = i - (total - 1) / 2;
+      let depth =
+        tick === 99 || tick === 320 ? (total / 2 - abs(d)) * 28 : tick === 212 ? i * 14 : abs(d) * 23;
+      hatch(0, 180 + d * (landscape ? W * 0.102 : 58), -32 - depth, i % 2 ? 1 : -1);
     }
   }
+  if (tick === 130 || tick === 290) {
+    for (let d of [-1, 1]) hatch(1, 180 + d * W * (tick === 130 ? 0.29 : 0.195), -55, d);
+  }
+  if (tick === 515) {
+    for (let e of enemy) e.dead = true;
+    enemy.length = 0;
+    hostile.length = 0;
+    fx(3);
+    hatch(2, 180, -95, 1);
+  }
+  if ([753, 985].includes(tick))
+    for (let d of [-1, 1]) {
+      hatch(0, 180 + d * W * 0.37, -40, d);
+      if (landscape) hatch(0, 180 + d * W * 0.26, -76, -d);
+    }
+}
+function spore(e, a, v, guided = 0) {
+  fire(e, e.x, e.y + e.h * 0.14, a, v);
+  let b = hostile.at(-1);
+  b.spore = true;
+  b.damage = [10, 18, 16][e.brood];
+  if (guided) b.guided = guided;
+}
+function pulseCycle(e) {
+  let u = e.age,
+    d = e.dir;
+  if (!e.leader && tick >= 459 && tick < 515) {
+    e.x += (180 - e.x) * 0.077;
+    e.y += (132 - e.y) * 0.077;
+    return;
+  }
+  if (e.brood === 0) {
+    e.x = e.home + d * (landscape ? 33 : 12) * sin(u * 0.039);
+    e.y += e.v + 0.53 * cos(u * 0.061);
+    if (u === 76 && p.y > e.y + 60) spore(e, Math.atan2(p.x - e.x, p.y - e.y), 3.12);
+    return;
+  }
+  if (e.brood === 1) {
+    e.x = e.home + d * (landscape ? 88 : 34) * sin(u * 0.028);
+    e.y += u < 105 ? 2.15 : u < 194 ? 0.36 : 4.1;
+    if ((u === 89 || u === 156) && p.y > e.y + 30) {
+      for (let side of [-1, 1]) spore(e, 0.58 * side, 2.8, 35);
+    }
+    return;
+  }
+  if (u <= 84) {
+    e.y = -95 + 277 * (1 - (1 - u / 84) ** 2);
+    return;
+  }
+  let v = u - 84,
+    m = v % 237,
+    rage = e.hp < e.max * 0.48;
+  e.y = 182 + sin(v * 0.038) * 19;
+  if (m < 89 || m > 170)
+    e.x += clamp(180 + sin(v * 0.018) * (landscape ? W * 0.204 : 48) - e.x, -3.65, 3.65);
+  if (m === 10 || m === 38 || m === 66) {
+    let aim = Math.atan2(p.x - e.x, max(65, p.y - e.y));
+    for (let i = -3; i <= 3; i++) spore(e, aim + i * 0.23 + (m === 38 ? 0.115 : 0), rage ? 3.55 : 2.94);
+  }
+  if (m === (db.active === 2 ? 74 : 95)) {
+    e.lock = clamp(p.x, L + 32, R - 32);
+    fx(3);
+  }
+  e.beam = m >= (db.active === 2 ? 74 : 95) && m < 169;
+  e.charge = max(0, m - 95);
+  e.hot = m >= 147 && m < 169;
+  if (e.hot) beamHit(e.lock, e.y, 24);
+  if (m === 188 || m === 217)
+    for (let i = -5; i <= 5; i++) spore(e, i * 0.246 + (m === 188 ? 0.125 : 0), 2.65);
+  if (m === 192 && rage) for (let i of [-1, 1]) spore(e, i * 0.7, 3, 57);
+}
+function hiveHit(e, x, y, r) {
+  let a = abs(e.x - x),
+    b = y - e.y;
+  if (e.leader)
+    return (
+      (a / (47 + r)) ** 2 + (b / (60 + r)) ** 2 < 1 ||
+      ((a - 66) / (35 + r)) ** 2 + ((b + 6) / (41 + r)) ** 2 < 1
+    );
+  return (a / (0.41 * e.w + r)) ** 2 + (b / (e.h * 0.38 + r)) ** 2 < 1;
+}
+function rupture(e, point, killed, shield) {
+  let large = e.leader;
+  if (killed && large) {
+    hiveFall = tick;
+    hostile = [];
+    shake = 8;
+    for (let a of enemy) {
+      a.dead = true;
+      husks.push({ x: a.x, y: a.y, start: tick, color: '#41ffb6', r: 26, life: 32 });
+    }
+    enemy.length = 0;
+  }
+  if (killed) fx(large ? 3 : 1);
+  else if (e.chime !== tick) {
+    e.chime = tick;
+    fx(4);
+  }
+  if (!killed && e.spark === tick) return;
+  e.spark = tick;
+  let x = killed ? e.x : (point?.x ?? e.x),
+    y = killed ? e.y : (point?.y ?? e.y);
+  husks.push({
+    x,
+    y,
+    start: tick,
+    color: shield ? '#6decff' : ['#41ffb6', '#ffab4b', '#ff62ac'][e.brood],
+    r: killed ? e.w * 0.58 : 9,
+    life: killed ? (large ? 81 : 32) : 10,
+  });
+  if (husks.length > 48) husks.shift();
+}
+function bloom() {
+  for (let b of husks) {
+    let u = (tick - b.start) / b.life;
+    if (u < 0 || u >= 1) continue;
+    c.save();
+    c.translate(b.x, b.y);
+    let big = b.life > 40,
+      r = b.r * (1 - (1 - u) ** 3),
+      count = rich ? (big ? 57 : b.life < 20 ? 5 : 15) : 6;
+    c.globalAlpha = 1 - u * u;
+    halo(0, 0, b.r * (2 - u), b.color, 0.7);
+    if (big) {
+      circle(0, 0, b.r * 0.67 * (1 - u), '#160a38');
+      for (let j = 0; j < 3; j++)
+        ellipse(
+          0,
+          0,
+          r * (1 + j * 0.2),
+          r * (1 + j * 0.12),
+          j === 0 ? white : b.color,
+          3 * (1 - u),
+          u * 6 + j * 2,
+          u * 6 + j * 2 + 4.8,
+        );
+    }
+    for (let i = 0; i < count; i++) {
+      let a = i * 2.4 + u * 0.82,
+        d = r * (0.62 + 0.53 * sin(i * 51)) * (big ? 1.52 : 1);
+      let x = d * cos(a),
+        y = d * sin(a);
+      line(
+        x,
+        y,
+        x * (1.45 - u * 0.4),
+        y * (1.45 - u * 0.4),
+        i % 3 ? b.color : white,
+        (big ? 4 : 2) * (1 - u),
+      );
+      if (big && i % 3 === 0) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a + u * 7);
+        poly('#953474', -9, -5, 6, -4, 2, 12);
+        poly('#ffcf97', -9, -5, 6, -4, 4, 0);
+        c.restore();
+      }
+    }
+    if (u < 0.54) {
+      let s = b.r * (1 - u * 1.8);
+      poly(
+        white,
+        -s * 1.52,
+        0,
+        -s * 0.13,
+        -s * 0.1,
+        0,
+        -s * 0.85,
+        s * 0.1,
+        -s * 0.1,
+        s * 1.52,
+        0,
+        s * 0.13,
+        s * 0.14,
+        0,
+        s * 0.9,
+        -s * 0.11,
+        s * 0.12,
+      );
+    }
+    c.restore();
+  }
+}
+function bioArt(e) {
+  let k = e.brood,
+    u = e.age,
+    t = u * 0.09,
+    size = e.w * (k === 2 ? 1.22 : 1.09);
+  let frame = ~~(u / [3, 5, 6][k]) % 16;
+  c.save();
+  c.translate(e.x, e.y);
+  c.rotate(e.bank * (e.leader ? 0.043 : 0.16));
+  if (tick >= 459 && tick < 515) c.globalAlpha = clamp((515 - tick) / 36, 0, 1);
+  if (e.armor) {
+    halo(0, 0, 63, '#b257ff', 0.55);
+    for (let i = 0; i < 6; i++) {
+      let a = t * 0.39 + (i * TAU) / 6;
+      ellipse(0, 0, 44, 39, e.hit ? white : '#cb92ff', 2.5, a, a + 0.91);
+    }
+  }
+  if (e.leader && rich) {
+    for (let j of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        let x = j * (20 + i * 25),
+          y = -18;
+        for (let m = 1; m < 17; m++) {
+          let a = j * (20 + i * 25 + sin(t - m * 0.36 + i) * m * 1.36),
+            b = -18 - m * 6;
+          line(x, y, a, b, m % 4 ? '#a63f85' : '#ffb382', 5 - m * 0.26);
+          x = a;
+          y = b;
+        }
+      }
+  }
+  let sprite = molts[k][frame] || molt(k, frame);
+  stamp(sprite, 0, 0, size, size);
+  if (e.hit) {
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = e.hit * 0.108;
+    stamp(sprite, 0, 0, size, size);
+  }
+  c.restore();
+  if (k === 1 && ((u > 63 && u < 89) || (u > 130 && u < 156))) glow(e.x, e.y, 51, 3);
+  if (e.leader) {
+    glow(e.x, e.y, 45 + 10 * sin(t), 2);
+    if (e.hp < e.max * 0.48) {
+      for (let j = 0; j < 3; j++) {
+        let a = (j * TAU) / 3 + t * 0.5;
+        ellipse(e.x, e.y, 24, 24, '#ff3655', 2.1, a, a + 1.42);
+      }
+    }
+    if (e.beam) {
+      let a = e.lock,
+        b = e.y,
+        g = e.hot;
+      c.save();
+      if (!g) c.setLineDash([8, 7]);
+      line(a, b, a, 640, g ? '#ff197a99' : '#ff7598', g ? 27 : 2);
+      c.setLineDash([]);
+      if (g) {
+        line(a, b, a, 640, '#ff56ae', 14);
+        line(a, b, a, 640, white, 5 + 2 * sin(u));
+      }
+      for (let d of [-1, 1]) line(e.x + d * 68, b + 2, a, b, g ? white : '#ff4c93aa', g ? 4 : 1.5);
+      glow(a, b, 44 + e.charge, 2);
+      circle(a, b, g ? 12 : 3 + e.charge * 0.14, white);
+      if (!g) {
+        for (let j = 0; j < 8; j++) {
+          let z = e.charge * 0.13 + (j * TAU) / 8,
+            r = 47 - e.charge * 0.72;
+          line(
+            a + cos(z) * r,
+            b + sin(z) * r,
+            a + cos(z) * (r + 7),
+            b + sin(z) * (r + 7),
+            j % 2 ? white : '#ff45a8',
+            2,
+          );
+        }
+      }
+      if (!g) label('!', a, p.y - 45, 20, amber);
+      c.restore();
+    }
+  }
+}
+function sporeArt(b) {
+  let color = b.guided != null ? '#ffc245' : '#ff3a88';
+  c.save();
+  c.translate(b.x, b.y);
+  c.rotate(-Math.atan2(b.dx, b.dy));
+  glow(0, -4, 32, 2);
+  poly(color, -5, 0, 0, -19, 5, 0, 0, 7);
+  circle(0, 0, 5, color);
+  circle(0, 0, 3, white);
+  if (b.guided != null) ellipse(0, 0, 8, 8, color, 1.4);
+  c.restore();
+}
+function hiveHUD() {
+  let e = enemy.find((z) => z.leader),
+    left = Math.ceil((1320 - tick) / 60),
+    y = landscape ? 87 : 59;
+  if (p.perfect && !landscape) y = 98;
+  let s = bonus
+    ? 'BÔNUS  +1 CIRCUITO'
+    : e
+      ? 'ÍRIS  /  MATRIARCA'
+      : tick > 440
+        ? 'FENDA DETECTADA'
+        : 'EMBOSCADA';
+  label(
+    s + (bonus ? '' : '   ' + left + 's'),
+    180,
+    y,
+    landscape ? 19 : 13,
+    bonus ? aqua : e ? '#ffadd3' : amber,
+  );
+  if (e) {
+    box(80, y + 7, 200, 5, '#420e33');
+    box(80, y + 7, (200 * e.hp) / e.max, 5, '#ff509f');
+  }
+}
+
+function hiveGate() {
+  if (tick < 432 || tick > 614) return;
+  let t = (tick - 432) / 182,
+    w = sin(Math.PI * t),
+    x = 180,
+    y = 132;
+  c.save();
+  c.globalAlpha = w;
+  halo(x, y, 208, '#a300d7', 0.81);
+  ellipse(x, y, w * 154, w * 65, '#120728');
+  for (let j = 0; j < 12; j++) {
+    let a = t * 8 + j * 2.4,
+      r = 1 - ((t * 3 + j * 0.082) % 1);
+    ellipse(
+      x,
+      y,
+      w * (93 + r * 65),
+      w * (24 + r * 43),
+      j % 2 ? '#cb7aff' : '#ff669c',
+      1.2 + r * 2,
+      a,
+      a + 1.73,
+    );
+  }
+  if (rich)
+    for (let j = 0; j < 44; j++) {
+      let a = j * 7.31 + t * 4,
+        r = 1 - ((t * 2 + j * 0.44) % 1);
+      line(
+        x + cos(a) * 174 * r,
+        y + sin(a) * 82 * r,
+        x + cos(a) * 187 * r,
+        y + sin(a) * 86 * r,
+        j % 2 ? white : '#e16eff',
+        1.5,
+      );
+    }
+  c.restore();
+}
+function encounter() {
+  if (travel === 1) rain();
+  if (travel === 2) swarm();
   let end = travel === 1 ? 1080 : 1320;
-  if (tick >= end) {
-    pendingChips.length=ejecta.length=0;
+  if (travel===2 && hiveFall>=0 ? tick-hiveFall>=90 : tick>=end) {
+    pendingChips.length=ejecta.length=husks.length=0;hiveFall=-1;
     travel = 0;
     tick = world = 0;
     enemy = [];
@@ -3764,7 +4284,7 @@ function panelInfo() {
   let desc = isEvent
     ? id % 3 === 1
       ? 'Quebre três meteoros verdes para ganhar 35 sucatas. Os gigantes se partem em três!'
-      : 'Abata o líder marcado antes que ele escape e ganhe um circuito extra.'
+      : 'Abata Íris antes que ela fuja e ganhe um circuito. Desvie da linha rosa antes do disparo.'
     : end
       ? 'A primeira cápsula se abriu. A humanidade tem uma nova casa.'
       : lost

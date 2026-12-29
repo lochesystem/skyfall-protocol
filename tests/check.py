@@ -279,6 +279,36 @@ for w, h in [(360, 640), (960, 540)]:
     }""")
     a.reload()
     test(f"saved mixer {w}", "levelsAudio[1] === 70 && muted")
+    test(f"alien encounter {w}", """() => {
+      journey();
+      showBase();
+      selected = 2;
+      depart(true);
+      beginFlight();
+      const seen = new Set();
+      for(let i=0; i<515; i++){
+        step(0,0,false);
+        if (enemy.some(e => e.brood == null)) return false;
+        for (let e of enemy) seen.add(e.rank);
+        if (i%45 === 0) draw();
+      }
+      const queen = enemy[0];
+      if (enemy.length!==1 || !queen.leader || seen.size!==3) return false;
+      for(let i=0;i<210;i++) step(0,0,false);
+      if(!queen.beam || queen.hot) return false;
+      draw();
+      for(let i=0;i<25;i++) step(0,0,false);
+      if(!queen.hot) return false;
+      draw();
+      const oldScore=score,oldKills=kills;
+      shots=Array.from({length:3},()=>({x:queen.x,y:queen.y+10,dx:0,power:queen.max,aimed:true}));
+      resolveShots();
+      damage(queen,99);
+      if(!bonus || !queen.dead || !hiveFall || hostile.length || enemy.length ||
+          kills!==oldKills+1 || score!==oldScore+queen.val || shots.length!==2) return false;
+      for(let i=0;i<90;i++) step(0,0,false);
+      return !travel && !enemy.length && !hostile.length && !husks.length && phase===0;
+    }""")
     a.close()
 
 routes = """(path) => {
