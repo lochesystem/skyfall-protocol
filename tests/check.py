@@ -1,0 +1,226 @@
+"""Regressão da campanha. Não altera os dados do navegador do jogador."""
+import itertools
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+pilot = (root / "tests" / "pilot.js").read_text(encoding="utf-8")
+pw = sync_playwright().start()
+b = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=["--disable-gpu"])
+errors = []
+
+
+def page(w, h):
+    tab = b.new_page(viewport={"width": w, "height": h})
+    tab.on("pageerror", lambda error: errors.append(str(error)))
+    tab.add_init_script("""
+        window.requestAnimationFrame = () => 0;
+        let seed0 = 345;
+        Math.random=()=>((seed0=Math.imul(1664525, seed0)+1013904223>>>0)/4294967296);
+    """)
+    tab.goto((root / "index.html").as_uri() + ("?landscape=1" if w>h else "?landscape=0"))
+    tab.evaluate("document.fonts.ready.then(()=>true)")
+    tab.evaluate("autoFull=false; muted=true; draw()")
+    return tab
+
+
+a = page(844, 390)
+E = a.evaluate
+
+
+def test(label, js):
+    assert E(js), label
+    print("OK", label)
+
+
+test("intro and first orbit", """() => {
+  journey();
+  for (let i = 0; i < 1080; i++) step(0, 0, false);
+  draw();
+  return scene === "base" && selected === 0;
+}""")
+test("paired kills", """() => {
+  depart();
+  beginFlight();
+  let e = spawn(1, 90, 90, 1),
+    e2 = spawn(1, 90, 90, 1);
+  fire(e, 10, 10, 0, 2);
+  shots = Array.from({ length: 3 }, () => ({ x: 90, y: 100, dx: 0, power: 9 }));
+  resolveShots();
+  damage(e, 50);
+  return (
+    e.dead &&
+    enemy.length === 1 &&
+    e2.hp === 9 &&
+    kills === 1 &&
+    score === 100 &&
+    bursts.length === 1 &&
+    p.xp === 1 &&
+    !hostile.length
+  );
+}""")
+test("shield", """() => {
+  enemy = [];
+  equipItem(6);
+  let b = () => ({ x: p.x, y: p.y - 28, dx: 0, dy: 1, damage: 4 });
+  hostile = [b()];
+  step(0, 0, false);
+  for (let i = 0; i < 47; i++) step(0, 0, false);
+  hostile = [b()];
+  step(0, 0, false);
+  let ok = p.cells.join() === "252,300";
+  wave = 24;
+  for (let i = 0; i < 252; i++) step(0, 0, false);
+  ok = ok && p.cells.join() === "0,48";
+  for (let i = 0; i < 48; i++) step(0, 0, false);
+  p.inv = 0;
+  beamHit(p.x, p.y - 20, 9);
+  return ok && p.cells.join() === "0,0" && p.hp === 91;
+}""")
+test("dash", """() => {
+  p.inv = 0;
+  p.request = true;
+  p.ready = 0;
+  let x = p.x;
+  maneuver(1, 0);
+  danger((u, v) => u === x, 22);
+  let ok = p.ready === 60 && p.perfect === 42;
+  for (let i = 0; i < 60; i++) maneuver(0, 0);
+  return ok && p.ready === 0;
+}""")
+test("settle once", """() => {
+  settle();
+  settle();
+  return (
+    db.cash === 100 && db.chips === 1 && db.j.path.length === 1 && db.j.receipt.cash === 100
+  );
+}""")
+a.reload()
+E("draw()")
+test("reload reward", """() => {
+  continueTrip();
+  if (scene !== "report") return false;
+  acknowledge(true);
+  browse = 1;
+  focusId = "equip";
+  buy(3);
+  draw();
+  dockKey("ArrowRight");
+  dockKey("Enter");
+  dockKey("Enter");
+  return db.cash === 10 && db.chips === 0 && db.built[1] && db.active === 1;
+}""")
+test("no funds", """() => {
+  buy(0);
+  return !promptBox && db.cash === 10;
+}""")
+test("ten switches", """() => {
+  for (let i = 0; i < 10; i++) {
+    browse = i % 2;
+    buy(3);
+  }
+  showBase();
+  depart();
+  beginFlight();
+  return p.hp === 125 && p.mods.includes(6) && p.life === 2;
+}""")
+test("loss", """() => {
+  p.life = 1;
+  p.inv = 0;
+  hit(500);
+  return scene === "failed" && db.cash === 10 && db.j.path.length === 1;
+}""")
+test("kit", """() => {
+  db.cash = 500;
+  buy(2);
+  promptBox.action();
+  showBase();
+  depart();
+  beginFlight();
+  p.inv = 0;
+  hit(100);
+  return p.hp === 40 && !restore().j.kit;
+}""")
+a.reload()
+E("draw()")
+test("restart", """() => {
+  continueTrip();
+  return scene === "base" && db.j.path.length === 1 && db.cash === 470 && !db.j.kit;
+}""")
+test("new game", """() => {
+  journey();
+  return db.active === 1 && db.cash === 470 && db.j.path.length === 0 && !db.j.build;
+}""")
+test("backup", """() => {
+  localStorage.setItem(slotName, "{");
+  return restore().cash === 470;
+}""")
+test("no storage", """() => {
+  Storage.prototype.setItem = () => {
+    throw new Error();
+  };
+  save();
+  draw();
+  return volatileSave;
+}""")
+test("arcade isolated", """() => {
+  arcade();
+  return !campaign && p.hp === 100 && maxHP() === 100 && !p.mods.length;
+}""")
+a.close()
+
+routes = """(path) => {
+  seed0 = 345;
+  db = fresh();
+  journey();
+  showBase();
+  let retries = 0,
+    flags = [],
+    results = [];
+  for (let n = 0; n < 3; n++) {
+    selected = n * 3 + path[n];
+    let a = 0;
+    do {
+      depart(a < 2 && path[n] > 0);
+      beginFlight();
+      let seen = 0;
+      for (let f = 0; f < 15000 && mode !== "dock"; f++) {
+        autoPilot();
+        if (phase === 2 && enemy.length) flags.push("dirty");
+        if (phase === 3) seen = 1;
+        if (phase === 4 && (enemy.length || hostile.length)) flags.push("dead");
+      }
+      if (!seen) flags.push("no boss");
+      if (scene === "report") break;
+      retries++;
+      a++;
+    } while (scene === "failed" && a < 5);
+    if (scene !== "report") return ["failed", n, scene, flags];
+    results.push([targetId, p.life, p.hp]);
+    let money = db.cash;
+    settle();
+    if (db.cash != money) flags.push("duplicate");
+    acknowledge(false);
+  }
+  depart();
+  goBack();
+  return [scene, db.j.done, retries, flags, results];
+}"""
+
+if "--routes" in sys.argv:
+    for w, h in [(360, 640), (960, 540)]:
+        tab = page(w, h)
+        tab.evaluate(pilot)
+        for path in itertools.product(range(3), repeat=3):
+            result = tab.evaluate(routes, path)
+            print(w, path, result, flush=True)
+            assert result[0] == "summary" and result[1] and not result[3], result
+            assert [row[0] for row in result[4]] == [3*n+r for n,r in enumerate(path)]
+        tab.close()
+
+b.close()
+pw.stop()
+assert not errors, errors
