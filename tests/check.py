@@ -172,6 +172,42 @@ test("arcade isolated", """() => {
 }""")
 a.close()
 
+for w, h in [(360, 640), (960, 540)]:
+    a = page(w, h)
+    E = a.evaluate
+    E(pilot)
+    test(f"meteor split and cleanup {w}", """() => {
+      journey();
+      showBase();
+      selected = 1;
+      depart(true);
+      beginFlight();
+      const giant = rock(3, 180, 150, 0, 3.2, 77);
+      shots = Array.from({length: 12}, () => ({x: 180, y: 160, dx: 0, power: 6, aimed: true}));
+      resolveShots();
+      damage(giant, 99);
+      if (!giant.dead || enemy.length || kills !== 1 || score !== 95 ||
+          shots.length !== 3 || ejecta.filter(b => b.broken).length !== 1) return false;
+      rain();
+      if (enemy.length !== 3 || enemy.some(e => e.type !== 0)) return false;
+      for (const e of [...enemy]) damage(e, 6);
+      if (pendingChips.length || enemy.length || kills !== 4 || marks) return false;
+      for (let i = 0; i < 3; i++) {
+        const crystal = rock(4, 50, 50, 0, 4, i);
+        damage(crystal, 6);
+        damage(crystal, 6);
+        damage(crystal, 6);
+      }
+      if (!bonus || marks !== 3) return false;
+      for (let i = 0; i < 1080; i++) {
+        if (!travel) return false;
+        autoPilot();
+        if (i % 60 === 0) draw();
+      }
+      return !travel && !enemy.some(e => e.rock) && !pendingChips.length && !ejecta.length;
+    }""")
+    a.close()
+
 routes = """(path) => {
   seed0 = 345;
   db = fresh();
